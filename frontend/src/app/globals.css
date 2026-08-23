@@ -1,0 +1,5 @@
+@import "tailwindcss";
+:root { --background: #ffffff; --foreground: #0a0a0a; }
+*{ scrollbar-width: thin; }
+body { background: #fcfcfc; color: var(--foreground); font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+::selection{ background:#e0e7ff; }
