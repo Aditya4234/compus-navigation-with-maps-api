@@ -28,19 +28,23 @@ function Footer(){
               <Link href="/map" className="hover:text-white">Map</Link>
               <Link href="/navigation" className="hover:text-white">Navigation</Link>
               <Link href="/locations" className="hover:text-white">Locations</Link>
+              <Link href="/ai" className="hover:text-white">AI Assistant</Link>
               <Link href="/dashboard" className="hover:text-white">Dashboard</Link>
+              <Link href="/timetable" className="hover:text-white">Timetable</Link>
+              <Link href="/exams" className="hover:text-white">Exams</Link>
             </div>
           </div>
           <div>
             <div className="text-sm font-semibold text-white">Legal</div>
             <div className="mt-3 grid gap-2 text-sm text-zinc-400">
+              <Link href="/history" className="hover:text-white">History</Link>
               <span>Privacy</span><span>Terms</span><span>Contact</span>
             </div>
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row gap-2 justify-between text-xs text-zinc-500">
-          <span>© 2026 CampusNav. All rights reserved.</span>
-          <span>Sample coordinates for demo only — not a real university map.</span>
+          <span>© 2026 CampusNav — MUIT Lucknow.</span>
+          <span>Maharishi University of Information Technology, Lucknow • Sitapur Road 226013</span>
         </div>
       </div>
     </footer>

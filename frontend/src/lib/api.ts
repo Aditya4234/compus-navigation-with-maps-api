@@ -14,6 +14,20 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const status = err.response?.status;
+    if (status === 401 && typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+      // optional: clear token, redirect handled by auth hook
+    }
+    // centralize friendly message
+    if (!err.response && err.message === "Network Error") {
+      err.friendly = "Unable to connect to CampusNav. Please check your connection.";
+    }
+    return Promise.reject(err);
+  }
+);
 
 export const authAPI = {
   register: (data: any) => api.post("/auth/register", data),

@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import { MapPin, LogOut, LayoutDashboard, Navigation, Menu, X, Search } from "lucide-react";
+import { MapPin, LogOut, LayoutDashboard, Navigation, Menu, X, Search, Bot, Clock } from "lucide-react";
 import { useState } from "react";
 
 const navLinks = [
   { href: "/map", label: "Map" },
   { href: "/navigation", label: "Navigation", icon: Navigation },
   { href: "/locations", label: "Locations" },
+  { href: "/ai", label: "AI Assistant", icon: Bot },
+  { href: "/history", label: "History", icon: Clock },
 ];
 
 export default function Navbar(){
@@ -57,8 +59,7 @@ export default function Navbar(){
                 <Link href="/dashboard" className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium bg-zinc-900 text-white px-3.5 py-2 rounded-full hover:bg-zinc-800 transition-colors">
                   <LayoutDashboard className="w-4 h-4"/>{user.name.split(" ")[0]}
                 </Link>
-                <Link href="/history" className={`hidden sm:inline-flex text-sm font-medium px-3 py-2 rounded-lg ${isActive("/history")?"bg-zinc-100 text-zinc-900":"text-zinc-600 hover:bg-zinc-100"}`}>History</Link>
-                <Link href="/profile" className={`hidden sm:inline-flex w-8 h-8 rounded-full bg-indigo-50 border border-indigo-100 items-center justify-center text-xs font-semibold text-indigo-700 hover:bg-indigo-100`}>{user.name.charAt(0).toUpperCase()}</Link>
+                <Link href="/profile" className={`hidden sm:inline-flex w-8 h-8 rounded-full bg-indigo-50 border border-indigo-100 items-center justify-center text-xs font-semibold text-indigo-700 hover:bg-indigo-100`} aria-label="Profile">{user.name.charAt(0).toUpperCase()}</Link>
                 <button onClick={logout} className="hidden sm:inline-flex p-2 rounded-lg hover:bg-zinc-100 text-zinc-600" aria-label="Logout"><LogOut className="w-4 h-4"/></button>
               </>
             ): (
