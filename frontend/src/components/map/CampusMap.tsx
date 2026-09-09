@@ -129,10 +129,10 @@ export default function CampusMap({locations, selectedId, onSelect, center, onMa
     }
   },[mapLoaded, locations, userLocation, routePath, onSelect, center]);
 
-  // ----- Render states per spec -----
   if(!isConfigured){
+    if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") console.debug("[CampusMap] Maps API key not configured");
     return (
-      <div className={`w-full ${heightClass} bg-[#eef2f7] border border-zinc-200 rounded-2xl overflow-hidden relative shadow-sm flex flex-col`}>
+      <div className={`w-full ${heightClass} bg-[#eef2f7] border border-zinc-200 rounded-2xl overflow-hidden relative shadow-sm flex flex-col`} role="region" aria-label="Campus map">
         <div className="absolute inset-0">
           <div className="absolute inset-0 bg-[#f8fafc]" />
           <div className="absolute left-0 right-0 top-[38%] h-[14px] bg-white border-y border-zinc-200" />
@@ -140,17 +140,20 @@ export default function CampusMap({locations, selectedId, onSelect, center, onMa
           <div className="absolute left-[6%] top-[10%] w-[28%] h-[22%] bg-[#e2e8f0] rounded-lg border border-zinc-200" />
           <div className="absolute right-[10%] top-[12%] w-[26%] h-[18%] bg-[#e2e8f0] rounded-lg border border-zinc-200" />
         </div>
-        <div className="relative z-10 m-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm">
-          <div className="font-semibold text-amber-900">Google Maps API key is missing.</div>
-          <div className="text-amber-800">Add <span className="font-mono font-medium">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</span> to <span className="font-mono">.env.local</span>.</div>
-          <div className="mt-1 text-xs text-amber-700">Enable Maps JavaScript API, Places API and Routes API in Google Cloud, restrict key to HTTP referrers (localhost:3000/* for dev).</div>
-        </div>
-        <div className="relative z-10 flex-1 mx-3 mb-3 bg-white rounded-xl border border-zinc-200 overflow-hidden flex items-center justify-center">
-          <div className="text-center p-6">
-            <div className="w-10 h-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center mx-auto"><MapPin className="w-5 h-5"/></div>
-            <div className="mt-2 text-sm font-semibold text-zinc-900">MUIT Lucknow Campus Map</div>
-            <div className="text-xs text-zinc-500">{MUIT_CENTER.lat.toFixed(6)}, {MUIT_CENTER.lng.toFixed(6)} — Sitapur Road, Lucknow 226013</div>
-            <div className="mt-2 text-xs text-zinc-400">Real map will appear here once API key is set. Search and category filters still use campus database.</div>
+        <div className="relative z-10 flex-1 m-3 bg-white rounded-xl border border-zinc-200 overflow-hidden flex flex-col">
+          <div className="flex-1 flex items-center justify-center p-6">
+            <div className="text-center max-w-sm">
+              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center mx-auto shadow"><MapPin className="w-5 h-5"/></div>
+              <div className="mt-3 text-sm font-semibold text-zinc-900">Interactive campus map is temporarily unavailable.</div>
+              <div className="text-xs text-zinc-600 mt-1">Explore locations and directory while the map loads.</div>
+              <div className="mt-4 flex justify-center gap-2">
+                <a href="/locations" className="text-xs font-semibold bg-indigo-600 text-white px-4 py-2 rounded-full hover:bg-indigo-700">Explore Locations</a>
+                <a href="/directory" className="text-xs font-medium border px-4 py-2 rounded-full hover:bg-zinc-50">Open Directory</a>
+              </div>
+              <div className="mt-3 text-xs text-zinc-400 text-left bg-zinc-50 rounded-xl p-3 border">
+                {["Main Gate","Central Library","BCA Department","Computer Lab","Cafeteria"].map(n=><div key={n} className="flex gap-1.5 py-0.5"><span>📍</span>{n}</div>)}
+              </div>
+            </div>
           </div>
         </div>
         <div className="absolute inset-0 pointer-events-none">
@@ -164,12 +167,12 @@ export default function CampusMap({locations, selectedId, onSelect, center, onMa
   }
 
   if(loaderError){
+    if (typeof window !== "undefined") console.debug("[CampusMap] load error", loaderError);
     return (
-      <div className={`w-full ${heightClass} bg-white border border-zinc-200 rounded-2xl overflow-hidden flex items-center justify-center p-6 shadow-sm`}>
+      <div className={`w-full ${heightClass} bg-white border border-zinc-200 rounded-2xl overflow-hidden flex items-center justify-center p-6 shadow-sm`} role="alert">
         <div className="text-center max-w-md">
-          <div className="text-sm font-semibold text-red-700">Unable to load Google Maps.</div>
-          <div className="text-sm text-zinc-600 mt-1">Please check your Google Maps API configuration.</div>
-          <div className="mt-2 text-xs text-zinc-400 font-mono break-all">{loaderError}</div>
+          <div className="text-sm font-semibold text-zinc-900">Campus map is temporarily unavailable.</div>
+          <div className="text-sm text-zinc-600 mt-1">Search campus locations or use the directory while the map loads.</div>
         </div>
       </div>
     );
@@ -180,9 +183,9 @@ export default function CampusMap({locations, selectedId, onSelect, center, onMa
       <div className={`w-full ${heightClass} bg-white border border-zinc-200 rounded-2xl overflow-hidden flex flex-col shadow-sm`}>
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
-            <div className="w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full animate-spin mx-auto"/>
+            <div className="w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full mx-auto animate-spin-composited" style={{willChange:"transform"}}/>
             <div className="mt-3 text-sm font-medium text-zinc-700">Loading Campus Map...</div>
-            <div className="text-xs text-zinc-400">Centering on {MUIT_CENTER.lat.toFixed(4)}, {MUIT_CENTER.lng.toFixed(4)} — MUIT Lucknow</div>
+            <div className="text-xs text-zinc-600">Centering on {MUIT_CENTER.lat.toFixed(4)}, {MUIT_CENTER.lng.toFixed(4)} — MUIT Lucknow</div>
           </div>
         </div>
         {showControls && (

@@ -1,64 +1,53 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import Navbar from "@/components/ui/Navbar";
 import { AuthProvider } from "@/hooks/useAuth";
-import Link from "next/link";
-import { MapPin } from "lucide-react";
+import RegisterSW from "@/components/pwa/RegisterSW";
+import ConditionalChrome from "@/components/ui/ConditionalChrome";
 
 export const metadata: Metadata = {
-  title: "CampusNav — Smart Campus Navigation",
-  description: "Find buildings, classrooms, labs and navigate campus with Google Maps",
+  title: "CampusNav — Smart Campus Navigation | MUIT Lucknow",
+  description: "Intelligent indoor + outdoor campus navigation for MUIT Lucknow — Google Maps + custom indoor graph, A* routing, AI assistant",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "CampusNav",
+  },
+  openGraph: {
+    title: "CampusNav — MUIT Lucknow",
+    description: "Indoor + outdoor navigation with floor maps, A* routing and AI guidance",
+    type: "website",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/icon-192x192.png", sizes: "192x192" }],
+  },
 };
 
-function Footer(){
-  return (
-    <footer className="bg-zinc-900 text-zinc-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] gap-8">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-xl bg-white flex items-center justify-center"><MapPin className="w-5 h-5 text-zinc-900"/></span>
-              <span className="font-bold text-white">CampusNav</span>
-            </div>
-            <p className="mt-3 text-sm text-zinc-400 max-w-sm leading-6">Smart navigation for modern campuses. Find buildings, labs and get real Google Maps directions.</p>
-          </div>
-          <div>
-            <div className="text-sm font-semibold text-white">Explore</div>
-            <div className="mt-3 grid gap-2 text-sm text-zinc-400">
-              <Link href="/map" className="hover:text-white">Map</Link>
-              <Link href="/navigation" className="hover:text-white">Navigation</Link>
-              <Link href="/locations" className="hover:text-white">Locations</Link>
-              <Link href="/ai" className="hover:text-white">AI Assistant</Link>
-              <Link href="/dashboard" className="hover:text-white">Dashboard</Link>
-              <Link href="/timetable" className="hover:text-white">Timetable</Link>
-              <Link href="/exams" className="hover:text-white">Exams</Link>
-            </div>
-          </div>
-          <div>
-            <div className="text-sm font-semibold text-white">Legal</div>
-            <div className="mt-3 grid gap-2 text-sm text-zinc-400">
-              <Link href="/history" className="hover:text-white">History</Link>
-              <span>Privacy</span><span>Terms</span><span>Contact</span>
-            </div>
-          </div>
-        </div>
-        <div className="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row gap-2 justify-between text-xs text-zinc-500">
-          <span>© 2026 CampusNav — MUIT Lucknow.</span>
-          <span>Maharishi University of Information Technology, Lucknow • Sitapur Road 226013</span>
-        </div>
-      </div>
-    </footer>
-  )
-}
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#4f46e5",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#fcfcfc] flex flex-col antialiased">
+      <head>
+        <link rel="preconnect" href="https://maps.googleapis.com" crossOrigin="" />
+        <link rel="preconnect" href="https://maps.gstatic.com" crossOrigin="" />
+        <link rel="dns-prefetch" href="https://maps.googleapis.com" />
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+      </head>
+      <body className="min-h-screen bg-[#fcfcfc] flex flex-col antialiased pb-[72px] lg:pb-0">
+        <RegisterSW />
         <AuthProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <ConditionalChrome>{children}</ConditionalChrome>
         </AuthProvider>
       </body>
     </html>

@@ -6,6 +6,7 @@ from enum import Enum
 class UserRole(str, Enum):
     STUDENT = "STUDENT"
     FACULTY = "FACULTY"
+    STAFF = "STAFF"
     VISITOR = "VISITOR"
     ADMIN = "ADMIN"
 

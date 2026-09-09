@@ -3,7 +3,9 @@ from sqlalchemy.orm import Session
 from typing import List
 from app.db.database import get_db
 from app.models.building import Building
+from app.models.indoor import Floor
 from app.schemas.building import BuildingCreate, BuildingUpdate, BuildingResponse
+from app.schemas.indoor import FloorResponse
 from app.core.deps import require_admin
 from app.models.user import User
 
@@ -50,3 +52,10 @@ def delete_building(building_id: int, db: Session = Depends(get_db), current_use
     db.delete(b)
     db.commit()
     return {"success": True}
+
+@router.get("/{building_id}/floors", response_model=List[FloorResponse])
+def get_building_floors(building_id: int, db: Session = Depends(get_db)):
+    b = db.query(Building).filter(Building.id == building_id).first()
+    if not b:
+        raise HTTPException(status_code=404, detail="Building not found")
+    return db.query(Floor).filter(Floor.building_id == building_id).order_by(Floor.floor_number).all()

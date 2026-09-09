@@ -77,3 +77,52 @@ def delete_history(history_id: int, db: Session = Depends(get_db), current_user:
     db.delete(h)
     db.commit()
     return {"success": True}
+
+# Spec Task 25 aliases: outdoor / indoor / combined
+@router.post("/outdoor", response_model=NavigationResponse)
+async def outdoor_route(payload: NavigationRequest, db: Session = Depends(get_db), current_user: Optional[User] = Depends(get_current_user_optional)):
+    return await compute_route(payload, db, current_user)
+
+@router.post("/indoor")
+def indoor_alias(payload: dict, db: Session = Depends(get_db)):
+    # delegate to indoor service: expects {from_node_id, to_node_id, accessible}
+    from app.services.indoor_service import a_star, dijkstra, format_distance, format_duration
+    from app.schemas.indoor import IndoorRouteRequest
+    req = IndoorRouteRequest(**payload)
+    func = a_star if req.algorithm=="astar" else dijkstra
+    result, err = func(db, req.from_node_id, req.to_node_id, accessible_only=req.accessible)
+    if err or not result:
+        raise HTTPException(404, detail=err or "No indoor route")
+    return {"success": True, "distance_meters": result["distance_meters"], "duration_seconds": result["duration_seconds"], "distance_text": format_distance(result["distance_meters"]), "duration_text": format_duration(result["duration_seconds"]), "steps": result["steps"], "path_node_ids": result["path_node_ids"], "floor_changes": result["floor_changes"]}
+
+@router.post("/combined")
+def combined_route(payload: dict, db: Session = Depends(get_db)):
+    from app.services.indoor_service import get_combined_route, format_distance, format_duration
+    origin = payload.get("origin_node_id")
+    dest = payload.get("destination_node_id")
+    origin_text = payload.get("origin_text")
+    dest_text = payload.get("destination_text")
+    accessible = payload.get("accessible", False)
+    # resolve via text if needed
+    if not origin and origin_text:
+        from app.models.room import Room
+        from sqlalchemy import or_
+        from app.models.indoor import NavigationNode
+        room=db.query(Room).filter(or_(Room.room_number.ilike(f"%{origin_text}%"), Room.name.ilike(f"%{origin_text}%"))).first()
+        if room:
+            n=db.query(NavigationNode).filter(NavigationNode.room_id==room.id).first()
+            if n: origin=n.id
+    if not dest and dest_text:
+        from app.models.room import Room
+        from sqlalchemy import or_
+        from app.models.indoor import NavigationNode
+        room=db.query(Room).filter(or_(Room.room_number.ilike(f"%{dest_text}%"), Room.name.ilike(f"%{dest_text}%"))).first()
+        if room:
+            n=db.query(NavigationNode).filter(NavigationNode.room_id==room.id).first()
+            if n: dest=n.id
+    if not origin or not dest:
+        raise HTTPException(400, detail="Provide origin_node_id/destination_node_id or origin_text/destination_text")
+    result, err = get_combined_route(db, origin, dest, accessible_only=accessible)
+    if not result:
+        raise HTTPException(404, detail=err or "No combined route")
+    return {"success": True, "distance_meters": result["distance_meters"], "duration_seconds": result["duration_seconds"], "distance_text": format_distance(result["distance_meters"]), "duration_text": format_duration(result["duration_seconds"]), "steps": result["steps"], "path_node_ids": result["path_node_ids"]}

@@ -7,7 +7,7 @@ type User = { id:number; name:string; email:string; role:string; department_id?:
 type AuthContextType = {
   user: User | null;
   token: string | null;
-  login: (email:string,password:string)=>Promise<void>;
+  login: (email:string,password:string)=>Promise<User>;
   register: (data:any)=>Promise<void>;
   logout: ()=>void;
   loading: boolean;
@@ -33,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("token", res.data.access_token);
     setToken(res.data.access_token);
     setUser(res.data.user);
+    return res.data.user as User;
   };
   const register = async (data:any)=>{
     const res = await authAPI.register(data);

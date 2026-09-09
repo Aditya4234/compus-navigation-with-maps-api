@@ -19,13 +19,15 @@ export default function LocationsPage(){
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
       <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Campus Locations</h1>
-      <p className="text-sm text-zinc-500">Browse and search campus-specific facilities.</p>
+      <p className="text-sm text-zinc-600">Browse and search campus-specific facilities.</p>
       <div className="mt-4 flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"/>
-          <input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==="Enter"&&search()} placeholder="Search library, lab, classroom, block..." className="w-full pl-9 pr-3 py-2.5 bg-white border border-zinc-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+          <label htmlFor="loc-search" className="sr-only">Search locations</label>
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" aria-hidden="true"/>
+          <input id="loc-search" aria-label="Search locations" value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==="Enter"&&search()} placeholder="Search library, lab, classroom, block..." className="w-full pl-9 pr-3 py-2.5 bg-white border border-zinc-200 rounded-xl text-sm text-zinc-900 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
         </div>
-        <select value={category} onChange={e=>setCategory(e.target.value)} className="bg-white border border-zinc-200 rounded-xl px-3 py-2.5 text-sm">
+        <label htmlFor="loc-category" className="sr-only">Category filter</label>
+        <select id="loc-category" aria-label="Category filter" value={category} onChange={e=>setCategory(e.target.value)} className="bg-white border border-zinc-200 rounded-xl px-3 py-2.5 text-sm text-zinc-900">
           <option value="All">All categories</option>
           <option value="BUILDING">Building</option>
           <option value="LABORATORY">Laboratory</option>
@@ -46,7 +48,7 @@ export default function LocationsPage(){
       ) : locations.length===0 ? (
         <div className="mt-6 bg-white border border-dashed border-zinc-200 rounded-2xl p-10 text-center">
           <div className="text-sm font-medium text-zinc-900">No campus location matched your search.</div>
-          <div className="text-sm text-zinc-500">Try a different keyword or category.</div>
+          <div className="text-sm text-zinc-600">Try a different keyword or category.</div>
         </div>
       ) : (
         <div className="mt-6 grid md:grid-cols-3 gap-4">
@@ -60,7 +62,7 @@ export default function LocationsPage(){
                 </div>
               </div>
               <div className="text-sm text-zinc-600 mt-3 line-clamp-2 leading-6">{l.description}</div>
-              <div className="text-xs text-zinc-400 mt-3 font-mono">{l.floor ? `${l.floor} · `: ""}{l.latitude.toFixed(4)}, {l.longitude.toFixed(4)}</div>
+              <div className="text-xs text-zinc-600 mt-3 font-mono">{l.floor ? `${l.floor} · `: ""}{l.latitude.toFixed(4)}, {l.longitude.toFixed(4)}</div>
             </Link>
           ))}
         </div>

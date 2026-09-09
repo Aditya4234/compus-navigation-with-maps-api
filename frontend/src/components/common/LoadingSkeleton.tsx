@@ -1,0 +1,2 @@
+export function LoadingSkeleton({className=""}:{className?:string}){return <div className={`animate-pulse bg-zinc-100 rounded-xl border border-zinc-200 ${className}`} aria-busy="true"/>}
+export function CardSkeleton(){return <div className="bg-white border rounded-2xl p-4 space-y-3"><div className="h-4 bg-zinc-100 rounded animate-pulse"/><div className="h-3 bg-zinc-100 rounded animate-pulse w-3/4"/></div>}

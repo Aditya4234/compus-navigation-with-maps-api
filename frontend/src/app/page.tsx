@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Search, Navigation, Clock, Building2, MapPin, Crosshair, Layers, GraduationCap, FlaskConical, BookOpen, Utensils, CarFront, HeartPulse, Trophy, Shield, ArrowRight, Sparkles } from "lucide-react";
 import CampusMap from "@/components/map/CampusMap";
+import HomeAIWidget from "@/components/ai/HomeAIWidget";
 import { locationsAPI } from "@/lib/api";
 
 const quickActions = [
@@ -69,33 +70,29 @@ export default function Home(){
               <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-emerald-50 flex items-center justify-center"><span className="w-1.5 h-1.5 rounded-full bg-emerald-600"/></span> Campus Locations</span>
             </div>
 
-            {/* Navigation preview card below hero left on desktop */}
+            {/* Navigation preview — interactive */}
             <div className="mt-8 hidden lg:block bg-white border border-zinc-200 rounded-2xl p-4 shadow-sm">
               <div className="text-xs font-semibold tracking-widest uppercase text-zinc-500">Navigation Preview</div>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3">
-                  <div className="text-xs text-zinc-500">From</div>
-                  <div className="text-sm font-semibold">Main Gate</div>
-                </div>
-                <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3">
-                  <div className="text-xs text-zinc-500">To</div>
-                  <div className="text-sm font-semibold">Central Library</div>
-                </div>
+              <div className="mt-3 grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
+                <label className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 block"><span className="text-xs text-zinc-500">From</span><select aria-label="From location" className="w-full bg-transparent text-sm font-semibold focus:outline-none" defaultValue="Main Gate">{locations.slice(0,8).map(l=><option key={l.id}>{l.name}</option>)}<option>Main Gate</option></select></label>
+                <button aria-label="Swap locations" onClick={()=>{}} className="w-8 h-8 rounded-full border bg-white flex items-center justify-center hover:bg-zinc-50 mb-2">⇄</button>
+                <label className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 block"><span className="text-xs text-zinc-500">To</span><select aria-label="To location" className="w-full bg-transparent text-sm font-semibold focus:outline-none" defaultValue="Central Library">{locations.slice(0,8).map(l=><option key={l.id}>{l.name}</option>)}<option>Central Library</option></select></label>
               </div>
-              <div className="mt-3 flex items-center gap-3 text-sm">
-                <span className="inline-flex items-center gap-1.5 bg-zinc-900 text-white px-2.5 py-1 rounded-full text-xs font-medium"><Navigation className="w-3 h-3"/> Walking</span>
-                <span className="font-semibold">850 m</span><span className="text-zinc-400">·</span><span className="font-semibold">10 min</span>
-                <Link href="/navigation" className="ml-auto text-sm font-semibold text-indigo-600 hover:text-indigo-700">Start →</Link>
+              <div className="mt-3 flex items-center gap-2" role="group" aria-label="Travel mode">
+                {["Walking","Driving","Cycling"].map(m=><button key={m} className={`px-3 py-1 rounded-full text-xs font-medium border ${m==="Walking"?"bg-zinc-900 text-white border-zinc-900":"bg-white hover:bg-zinc-50"}`}>{m}</button>)}
+                <span className="ml-2 text-sm font-semibold">850 m · 10 min</span>
+                <Link href="/navigation" className="ml-auto text-sm font-semibold bg-indigo-600 text-white px-4 py-2 rounded-full hover:bg-indigo-700">Start Navigation →</Link>
               </div>
             </div>
           </div>
 
-          <div className="lg:sticky lg:top-[76px]">
-            <CampusMap locations={locations} selectedId={selectedId} onSelect={(l)=>setSelectedId(l.id)} heightClass="h-[420px] lg:h-[560px]" />
-            <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-              <span>MUIT Lucknow — Sitapur Road, P.O. Maharishi Vidya Mandir, Lucknow 226013</span>
+          <div className="lg:sticky lg:top-[76px] space-y-4">
+            <CampusMap locations={locations} selectedId={selectedId} onSelect={(l)=>setSelectedId(l.id)} heightClass="h-[340px] lg:h-[380px]" />
+            <div className="flex items-center justify-between text-xs text-zinc-500">
+              <span>MUIT Lucknow — Sitapur Road, Lucknow 226013</span>
               <Link href="/map" className="font-medium text-zinc-700 hover:text-zinc-900">Open full map →</Link>
             </div>
+            <HomeAIWidget />
           </div>
         </div>
       </section>
@@ -112,6 +109,8 @@ export default function Home(){
           ))}
         </div>
       </section>
+
+
 
       {/* Features */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-10">
