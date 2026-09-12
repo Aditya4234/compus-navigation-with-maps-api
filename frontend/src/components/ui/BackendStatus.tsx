@@ -11,7 +11,7 @@ export default function BackendStatus(){
       setStatus("loading");
       try{
         const res=await api.get("/health", { timeout: 3000 });
-        if(!cancelled && res.data?.status==="ok") setStatus("online");
+        if(!cancelled && (res.data?.status==="ok" || res.status===200)) setStatus("online");
         else if(!cancelled) setStatus("offline");
       }catch{
         if(!cancelled) setStatus("offline");

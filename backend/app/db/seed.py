@@ -110,12 +110,20 @@ def seed():
             building_map = {b.code: b for b in buildings}
 
         # Ensure users exist (if already seeded, skip)
-        if db.query(User).filter(User.email=="admin@muit.in").first() is None:
-            admin = User(name="Admin", email="admin@muit.in", password_hash=get_password_hash("admin123"), role=UserRole.ADMIN)
-            student = User(name="Student Demo", email="student@muit.in", password_hash=get_password_hash("student123"), role=UserRole.STUDENT)
-            faculty = User(name="Faculty Demo", email="faculty@muit.in", password_hash=get_password_hash("faculty123"), role=UserRole.FACULTY)
-            db.add_all([admin, student, faculty])
-            db.commit()
+        from app.db.database import ensure_schema
+        ensure_schema()
+        demo_users = [
+            {"name": "Admin", "username": "admin", "email": "admin@muit.in", "password": "admin123", "role": UserRole.ADMIN},
+            {"name": "Student Demo", "username": "student", "email": "student@muit.in", "password": "student123", "role": UserRole.STUDENT},
+            {"name": "Faculty Demo", "username": "faculty", "email": "faculty@muit.in", "password": "faculty123", "role": UserRole.FACULTY},
+        ]
+        for du in demo_users:
+            existing = db.query(User).filter(User.email == du["email"]).first()
+            if existing is None:
+                db.add(User(name=du["name"], username=du["username"], email=du["email"], password_hash=get_password_hash(du["password"]), role=du["role"]))
+            elif not existing.username:
+                existing.username = du["username"]
+        db.commit()
 
         # Refresh building map for indoor seeding
         buildings = db.query(Building).all()
@@ -390,7 +398,7 @@ def seed():
 
         # --- Timetable & Exams ---
         if db.query(Timetable).count()==0:
-            stu=db.query(User).filter(User.email=="student@campusnav.edu").first()
+            stu=db.query(User).filter(User.email.in_(["student@muit.in","student@campusnav.edu"])).first()
             b204=room_map.get("B-204"); b101=room_map.get("A-101")
             tt=[
                 {"user_id": stu.id if stu else None,"day_of_week":"Monday","start_time":"09:00","end_time":"10:00","subject":"DBMS Lecture","room_id": b204.id if b204 else None,"building_id": building_map["BLK-B"].id},

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { MapPin, LogOut, LayoutDashboard, Navigation, Menu, X, Search, Bot, Clock, Building2, Bell, User as UserIcon } from "lucide-react";
 import { useState } from "react";
-import BackendStatus from "./BackendStatus";
+
 
 const navLinks = [
   { href: "/map", label: "Map" },
@@ -70,7 +70,7 @@ export default function Navbar(){
 
           {/* Right */}
           <div className="flex items-center gap-1">
-            <div className="hidden lg:flex items-center mr-1"><BackendStatus/></div>
+
             <button onClick={()=>setShowSearch(!showSearch)} className="md:hidden p-2.5 rounded-full hover:bg-zinc-100 text-zinc-600" aria-label="Search"><Search className="w-5 h-5"/></button>
             <button className="hidden sm:inline-flex relative p-2.5 rounded-full hover:bg-zinc-100 text-zinc-600" aria-label="Notifications">
               <Bell className="w-5 h-5"/>
@@ -129,7 +129,7 @@ export default function Navbar(){
                 </>
               )}
             </div>
-            <div className="px-1 pt-2"><BackendStatus/></div>
+
           </div>
         )}
       </div>

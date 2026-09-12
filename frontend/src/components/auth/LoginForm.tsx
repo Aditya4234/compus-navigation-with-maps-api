@@ -24,25 +24,23 @@ function getErrorMessage(err: any): string {
 export default function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ username?: string; password?: string }>({});
   const [apiError, setApiError] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     try {
       const remembered = localStorage.getItem("campusnav_remember");
-      if (remembered) { setEmail(remembered); setRemember(true); }
+      if (remembered) { setUsername(remembered); setRemember(true); }
     } catch {}
   }, []);
 
   const validate = () => {
     const next: typeof errors = {};
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email.trim()) next.email = "Please enter your university email.";
-    else if (!emailRegex.test(email.trim())) next.email = "Please enter a valid university email.";
+    if (!username.trim()) next.username = "Please enter your username.";
     if (!password) next.password = "Please enter your password.";
     else if (password.length < 8) next.password = "Password must be at least 8 characters.";
     setErrors(next);
@@ -55,9 +53,9 @@ export default function LoginForm() {
     if (!validate()) return;
     setLoading(true);
     try {
-      const user = await login(email.trim(), password);
+      const user = await login(username.trim(), password);
       if (remember) {
-        try { localStorage.setItem("campusnav_remember", email); } catch {}
+        try { localStorage.setItem("campusnav_remember", username); } catch {}
       }
       // After login open AI chat (template page) — location search happens there
       if (user?.role === "ADMIN") router.push("/admin");
@@ -79,24 +77,24 @@ export default function LoginForm() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-zinc-900 mb-1.5">
-              University Email <span className="text-red-600">*</span>
+            <label htmlFor="username" className="block text-sm font-medium text-zinc-900 mb-1.5">
+              Username <span className="text-red-600">*</span>
             </label>
             <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => { setEmail(e.target.value); if (errors.email) setErrors((p) => ({ ...p, email: undefined })); }}
-              placeholder="you@muit.ac.in"
-              autoComplete="email"
+              id="username"
+              type="text"
+              value={username}
+              onChange={(e) => { setUsername(e.target.value); if (errors.username) setErrors((p) => ({ ...p, username: undefined })); }}
+              placeholder="Enter your username"
+              autoComplete="username"
               required
-              aria-invalid={!!errors.email}
-              aria-describedby={errors.email ? "email-error" : undefined}
+              aria-invalid={!!errors.username}
+              aria-describedby={errors.username ? "username-error" : undefined}
               className={`w-full px-3.5 py-3 bg-white border rounded-xl text-sm focus:outline-none focus:ring-2 focus:border-transparent placeholder:text-zinc-500 transition-all ${
-                errors.email ? "border-red-300 focus:ring-red-500/20 bg-red-50/30" : "border-zinc-200 focus:ring-indigo-500/20 focus:border-indigo-300"
+                errors.username ? "border-red-300 focus:ring-red-500/20 bg-red-50/30" : "border-zinc-200 focus:ring-indigo-500/20 focus:border-indigo-300"
               }`}
             />
-            {errors.email && <p id="email-error" className="mt-1.5 text-xs text-red-600">{errors.email}</p>}
+            {errors.username && <p id="username-error" className="mt-1.5 text-xs text-red-600">{errors.username}</p>}
           </div>
 
           <PasswordInput

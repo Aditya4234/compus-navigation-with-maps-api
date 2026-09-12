@@ -7,7 +7,7 @@ type User = { id:number; name:string; email:string; role:string; department_id?:
 type AuthContextType = {
   user: User | null;
   token: string | null;
-  login: (email:string,password:string)=>Promise<User>;
+  login: (username:string,password:string)=>Promise<User>;
   register: (data:any)=>Promise<void>;
   logout: ()=>void;
   loading: boolean;
@@ -24,12 +24,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const t = localStorage.getItem("token");
     if(t){
       setToken(t);
-      authAPI.me().then(r=>setUser(r.data)).catch(()=>{ localStorage.removeItem("token"); setToken(null); }).finally(()=>setLoading(false));
+      authAPI.me().then(r=>setUser(r.data)).catch((err:any)=>{
+        // Network Error when backend down -> keep token but don't crash, just log
+        if(err?.message==="Network Error" || err?.code==="ERR_NETWORK"){
+          console.warn("Backend unreachable, skipping auth check");
+          return;
+        }
+        localStorage.removeItem("token"); setToken(null);
+      }).finally(()=>setLoading(false));
     } else setLoading(false);
   },[]);
 
-  const login = async (email:string,password:string)=>{
-    const res = await authAPI.login({email,password});
+  const login = async (username:string,password:string)=>{
+    const res = await authAPI.login({username,password});
     localStorage.setItem("token", res.data.access_token);
     setToken(res.data.access_token);
     setUser(res.data.user);

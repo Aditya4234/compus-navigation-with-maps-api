@@ -17,6 +17,15 @@ services:
       timeout: 5s
       retries: 5
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: campusnav_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
   backend:
     build: ./backend
     container_name: campusnav_backend
@@ -30,6 +39,9 @@ services:
       JWT_EXPIRE_MINUTES: 1440
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-demo_key}
       CORS_ORIGINS: http://localhost:3000
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-phi3:mini}
+      LOCAL_LLM_ENABLED: ${LOCAL_LLM_ENABLED:-false}
     depends_on:
       db:
         condition: service_healthy
@@ -56,3 +68,4 @@ services:
 
 volumes:
   pgdata:
+  ollama_data:

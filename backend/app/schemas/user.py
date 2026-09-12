@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime
 from enum import Enum
@@ -11,18 +11,21 @@ class UserRole(str, Enum):
     ADMIN = "ADMIN"
 
 class UserCreate(BaseModel):
-    name: str
+    name: str = Field(..., min_length=2, max_length=100)
+    username: Optional[str] = Field(None, min_length=3, max_length=100)
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=8, max_length=128)
     role: UserRole = UserRole.STUDENT
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    username: Optional[str] = None
     password: str
+    email: Optional[str] = None
 
 class UserResponse(BaseModel):
     id: int
     name: str
+    username: Optional[str] = None
     email: str
     role: UserRole
     department_id: Optional[int] = None

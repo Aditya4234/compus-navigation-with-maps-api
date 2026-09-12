@@ -9,6 +9,10 @@ from app.models.indoor import Person, NavigationNode, Campus, Floor
 from app.services.maps_service import haversine
 from app.services.indoor_service import get_combined_route, a_star
 import re
+import httpx
+import logging
+from app.core.config import settings
+logger = logging.getLogger(__name__)
 
 # Controlled tools per spec
 def search_campus_location(db: Session, query: str) -> List[Location]:
@@ -195,7 +199,7 @@ def ai_agent_process(db: Session, user_query: str, current_location: Dict[str,fl
             # demo: fetch Monday classes for student (or current user if provided)
             # try to find student user timetable
             from app.models.user import User
-            stu=db.query(User).filter(User.email=="student@campusnav.edu").first()
+            stu=db.query(User).filter(User.email.in_(["student@muit.in","student@campusnav.edu"])).first()
             tts=db.query(TT).filter(TT.user_id==stu.id if stu else True).limit(3).all()
             if tts:
                 lines=[]
@@ -284,4 +288,26 @@ def ai_agent_process(db: Session, user_query: str, current_location: Dict[str,fl
         return result
     result["response"]="I couldn't find that campus location. Try searching for Central Library, DBMS Laboratory B-204, Administration Office, or Hostel. Use the map filters for category search."
     result["tool"]="search_campus_location"
+    # Local LLM fallback: try Ollama if enabled, otherwise return rule-based response
+    if settings.LOCAL_LLM_ENABLED:
+        llm_answer = _call_local_llm(user_query, intent, result["response"])
+        if llm_answer:
+            result["response"] = llm_answer
+            result["tool"] = "local_llm"
     return result
+
+
+def _call_local_llm(query: str, intent: str, fallback: str) -> str | None:
+    """Call Ollama local model (http://localhost:11434). Returns None on failure."""
+    try:
+        prompt = f"You are CampusNav AI, a helpful campus navigation assistant for MUIT University. Intent: {intent}. User query: {query}. Context fallback: {fallback}. Answer concisely and helpfully about campus navigation, locations, or directions. If you don't know exact location, guide user how to use the campus map."
+        resp = httpx.post(
+            f"{settings.OLLAMA_URL}/api/generate",
+            json={"model": settings.OLLAMA_MODEL, "prompt": prompt, "stream": False},
+            timeout=15,
+        )
+        if resp.status_code == 200:
+            return resp.json().get("response", "").strip() or None
+    except Exception as e:
+        logger.warning(f"Local LLM call failed: {e}")
+    return None

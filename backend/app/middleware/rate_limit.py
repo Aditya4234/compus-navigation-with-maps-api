@@ -19,7 +19,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.hits[ip] = window
         if len(window) >= self.rpm:
             logger.warning(f"rate limited {ip} {request.url.path}")
-            return Response("Rate limit exceeded", status_code=429)
+            return Response('{"success":false,"detail":"Rate limit exceeded"}', status_code=429, media_type="application/json")
         self.hits[ip].append(now)
         response = await call_next(request)
         duration = (time.time() - start) * 1000

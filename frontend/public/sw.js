@@ -45,6 +45,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request))
+      .catch(() => caches.match(request).then((r) => r || new Response("Offline", { status: 503, statusText: "Offline" })))
   );
 });

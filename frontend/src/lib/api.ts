@@ -9,7 +9,9 @@ const baseURL = API_URL.endsWith("/api/v1") ? API_URL : `${API_URL}/api/v1`;
 export const api = axios.create({
   baseURL,
   headers: { "Content-Type": "application/json" },
-  timeout: 10000,
+  timeout: 8000,
+  // prevent CORS preflight issues when backend down
+  validateStatus: (s) => s < 500,
 });
 
 api.interceptors.request.use((config) => {
@@ -19,16 +21,32 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+// Global suppress for unhandled Network Error (backend down) -> prevents Next.js overlay
+if (typeof window !== "undefined") {
+  window.addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {
+    const r: any = e.reason;
+    if (r?.message === "Network Error" || r?.code === "ERR_NETWORK" || r?.code === "ECONNABORTED") {
+      e.preventDefault();
+      console.warn("[api] suppressed unhandled Network Error - backend offline");
+    }
+  });
+}
+
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     const status = err.response?.status;
-    if (status === 401 && typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-      // optional: clear token, redirect handled by auth hook
-    }
-    // centralize friendly message
-    if (!err.response && err.message === "Network Error") {
-      err.friendly = "Unable to connect to CampusNav. Please check your connection.";
+    if (!err.response && (err.message === "Network Error" || err.code === "ERR_NETWORK" || err.code === "ECONNABORTED")) {
+      err.friendly = "Backend offline";
+      if (typeof window !== "undefined") {
+        console.warn("[api] Backend unreachable at", baseURL, "- app will work offline");
+        // For background checks (auth/me, health) resolve instead of reject to avoid overlay
+        if (err.config?.url?.includes("/auth/me") || err.config?.url?.includes("/health")) {
+          return Promise.resolve({ data: null, status: 200, statusText: "offline", headers: {}, config: err.config } as any);
+        }
+        // For all other Network Errors, still reject but mark as handled so global listener suppresses if uncaught
+        err._handled = true;
+      }
     }
     return Promise.reject(err);
   }

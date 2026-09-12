@@ -1,236 +1,151 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Search, Navigation, Clock, Building2, MapPin, Crosshair, Layers, GraduationCap, FlaskConical, BookOpen, Utensils, CarFront, HeartPulse, Trophy, Shield, ArrowRight, Sparkles } from "lucide-react";
-import CampusMap from "@/components/map/CampusMap";
-import HomeAIWidget from "@/components/ai/HomeAIWidget";
-import { locationsAPI } from "@/lib/api";
-
-const quickActions = [
-  { icon: Search, title: "Find a Location", desc: "Search buildings, rooms and facilities.", href: "/map", accent: "bg-indigo-50 text-indigo-600" },
-  { icon: Navigation, title: "Get Directions", desc: "Find the best route between campus locations.", href: "/navigation", accent: "bg-emerald-50 text-emerald-600" },
-  { icon: Layers, title: "Nearby Places", desc: "Discover facilities around you.", href: "/map", accent: "bg-amber-50 text-amber-600" },
-  { icon: Crosshair, title: "Use My Location", desc: "Start navigation from your current position.", href: "/navigation", accent: "bg-blue-50 text-blue-600" },
-];
-
-const features = [
-  { icon: Search, title: "Smart Search", desc: "Find buildings, rooms, departments and facilities instantly with partial and category filtering." },
-  { icon: Navigation, title: "Real Navigation", desc: "Get walking directions, distance, ETA and route instructions powered by Google Routes API." },
-  { icon: Building2, title: "Campus Database", desc: "Campus-specific buildings, rooms, departments and location data — not just generic Maps." },
-];
-
-const popular = [
-  { name: "Central Library", cat: "LIBRARY", sub: "Academic Block · Ground Floor", icon: BookOpen },
-  { name: "Computer Science Dept.", cat: "DEPARTMENT", sub: "Block A · Floor 2", icon: GraduationCap },
-  { name: "DBMS Laboratory", cat: "LABORATORY", sub: "Block B · Floor 2", icon: FlaskConical },
-  { name: "Examination Hall", cat: "EXAMINATION", sub: "Examination Block", icon: Building2 },
-  { name: "Central Cafeteria", cat: "FOOD", sub: "Near Main Gate", icon: Utensils },
-  { name: "Administration Block", cat: "ADMINISTRATION", sub: "Main Block · Floor 1", icon: Shield },
-];
-
-const categories = [
-  { label: "Academic", icon: GraduationCap }, { label: "Departments", icon: Building2 }, { label: "Laboratories", icon: FlaskConical },
-  { label: "Library", icon: BookOpen }, { label: "Hostels", icon: Building2 }, { label: "Food", icon: Utensils },
-  { label: "Parking", icon: CarFront }, { label: "Medical", icon: HeartPulse }, { label: "Sports", icon: Trophy },
-  { label: "Administration", icon: Shield }, { label: "Examination", icon: Clock },
-];
+import { useState, useRef } from "react";
 
 export default function Home(){
-  const [locations, setLocations] = useState<any[]>([]);
-  const [selectedId, setSelectedId] = useState<number|null>(null);
-  useEffect(()=>{ locationsAPI.list().then(r=>{ setLocations(r.data); if(r.data.length) setSelectedId(r.data.find((l:any)=>l.name.includes("Computer"))?.id || r.data[0].id); }).catch(()=>{}); },[]);
+  const [floor, setFloor] = useState("2");
+  const [zoom, setZoom] = useState(1);
+  const [search, setSearch] = useState("Room 204 (Advanced Systems Lab)");
+  const [mobileMode, setMobileMode] = useState(false);
+
+  const selectFloor = (k:string)=>{
+    setFloor(k);
+    const map:{[key:string]:string}={
+      "2":"Room 204 (Advanced Systems Lab)",
+      "1":"Lecture Hall 104 (Data Structures)",
+      "3":"Central Library (Seminar Hall A)",
+      "G":"Main Reception & Registrar Desk",
+      "B":"Basement Parking & Robotics Workshop",
+      "4":"Auditorium & Rooftop Cafe"
+    };
+    setSearch(map[k]||k);
+  };
+  const zoomMap=(f:number)=> setZoom(z=>Math.min(Math.max(z*f,0.7),2.5));
+  const recenter=()=> setZoom(1.35);
+  const highlight=(spot:string)=>{
+    if(spot==="rishab") setZoom(1.6);
+    else if(spot==="library") setZoom(1.5);
+    else recenter();
+  };
 
   return (
-    <div className="bg-white">
-      {/* Hero */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-10">
-        <div className="grid lg:grid-cols-[1.05fr_1.3fr] gap-8 lg:gap-10 items-start">
-          <div className="pt-2">
-            <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-widest uppercase bg-indigo-50 text-indigo-700 border border-indigo-100 px-3 py-1.5 rounded-full">
-              <Sparkles className="w-3.5 h-3.5"/> Smart Campus Navigation
-            </div>
-            <h1 className="mt-4 text-[36px] sm:text-[48px] font-extrabold leading-[0.95] tracking-tight text-zinc-900">
-              Navigate Your Campus
-              <span className="block text-indigo-600">Smarter.</span>
-            </h1>
-            <p className="mt-4 text-[15px] sm:text-[16px] leading-6 text-zinc-600 max-w-[520px]">
-              Find buildings, classrooms, laboratories, departments, and campus facilities with interactive Google Maps navigation.
-            </p>
-            <div className="mt-6 flex flex-col sm:flex-row gap-3">
-              <Link href="/map" className="inline-flex items-center justify-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-full font-semibold text-sm hover:bg-indigo-700 shadow-sm transition-colors">
-                Explore Campus <ArrowRight className="w-4 h-4"/>
-              </Link>
-              <Link href="/navigation" className="inline-flex items-center justify-center gap-2 bg-white border border-zinc-200 px-6 py-3 rounded-full font-semibold text-sm hover:bg-zinc-50 text-zinc-900 transition-colors">
-                Get Directions
-              </Link>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-3 sm:gap-5 text-sm text-zinc-600">
-              <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-emerald-50 flex items-center justify-center"><span className="w-1.5 h-1.5 rounded-full bg-emerald-600"/></span> Smart Search</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-emerald-50 flex items-center justify-center"><span className="w-1.5 h-1.5 rounded-full bg-emerald-600"/></span> Real-Time Navigation</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-emerald-50 flex items-center justify-center"><span className="w-1.5 h-1.5 rounded-full bg-emerald-600"/></span> Campus Locations</span>
-            </div>
+    <>
+    <style>{`@keyframes pulseRing{0%{transform:scale(0.95);opacity:0.85}50%{transform:scale(1.6);opacity:0}100%{transform:scale(0.95);opacity:0}}.pulse-beacon{animation:pulseRing 2.2s cubic-bezier(0.24,0,0.38,1) infinite}@keyframes dashOffset{to{stroke-dashoffset:-32}}.animated-route-flow{stroke-dasharray:6,6;animation:dashOffset 1.4s linear infinite}.styled-scrollbar::-webkit-scrollbar{width:4px;height:4px}.styled-scrollbar::-webkit-scrollbar-thumb{background:rgba(148,163,184,.45);border-radius:12px}`}</style>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <div className={`relative ${mobileMode?"h-[calc(100dvh-56px)]":"h-[calc(100dvh-64px)] lg:h-[calc(100vh-64px)]"} w-full overflow-hidden flex flex-col md:flex-row bg-slate-900 -mx-0 isolate`}>
+      {/* Map Background */}
+      <div className="absolute inset-0 z-0 bg-[#eaedf0] overflow-hidden select-none">
+        <svg className="w-full h-full object-cover min-w-[1400px] min-h-[900px] transition-transform duration-700 ease-out origin-center" style={{transform:`scale(${zoom})`}} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="routeGradient" x1="0%" x2="100%" y1="100%" y2="0%"><stop offset="0%" stopColor="#10B981"/><stop offset="45%" stopColor="#4F46E5"/><stop offset="100%" stopColor="#EA4335"/></linearGradient>
+            <filter id="buildingShadow" width="130%" height="130%" x="-15%" y="-15%"><feDropShadow dx="3" dy="8" floodColor="#0B1528" floodOpacity="0.12" stdDeviation="6"/></filter>
+            <filter id="pinShadow" width="120%" height="120%" x="-10%" y="-10%"><feDropShadow dx="0" dy="4" floodColor="#000" floodOpacity="0.25" stdDeviation="3"/></filter>
+          </defs>
+          <rect width="1600" height="1000" fill="#F1F5F9"/>
+          <path d="M -50,60 C 200,65 500,55 800,20 L 1650,5" fill="none" stroke="#CBD5E1" strokeWidth="48"/><path d="M -50,60 C 200,65 500,55 800,20 L 1650,5" fill="none" stroke="#FFFFFF" strokeWidth="36"/>
+          <path d="M -50,960 L 550,980 L 1650,960" fill="none" stroke="#CBD5E1" strokeWidth="36"/><path d="M -50,960 L 550,980 L 1650,960" fill="none" stroke="#FFFFFF" strokeWidth="26"/>
+          <path d="M 60,-20 L 150,420 L 80,1020" fill="none" stroke="#CBD5E1" strokeWidth="30"/><path d="M 60,-20 L 150,420 L 80,1020" fill="none" stroke="#FFFFFF" strokeWidth="20"/>
+          <path d="M 260,250 C 320,180 500,160 850,150 C 1300,140 1450,220 1520,380 C 1550,580 1480,850 1200,890 C 850,910 520,870 320,780 C 220,700 220,400 260,250 Z" fill="#DCFCE7" opacity="0.85" stroke="#BBF7D0" strokeWidth="2"/>
+          <circle cx="980" cy="480" r="160" fill="#BBF7D0" opacity="0.7"/>
+          <rect x="1230" y="580" width="220" height="150" rx="35" fill="#C6F6D5" stroke="#9AE6B4" strokeWidth="2"/>
+          <text x="1340" y="660" fill="#047857" fontFamily="Outfit" fontSize="12" fontWeight="700" textAnchor="middle">MUIT ATHLETICS FIELD</text>
+          <g fill="none" stroke="#E2E8F0" strokeLinecap="round" strokeWidth="14"><path d="M 420,950 L 460,780 L 510,540 L 570,390 L 720,290"/><path d="M 510,540 L 840,480 L 1180,470 L 1400,520"/><path d="M 460,780 L 320,760 L 250,710 L 250,600"/><path d="M 840,480 L 1050,680 L 1260,710"/></g>
+          <g fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeWidth="8"><path d="M 420,950 L 460,780 L 510,540 L 570,390 L 720,290"/><path d="M 510,540 L 840,480 L 1180,470 L 1400,520"/><path d="M 460,780 L 320,760 L 250,710 L 250,600"/><path d="M 840,480 L 1050,680 L 1260,710"/></g>
+          <g filter="url(#buildingShadow)"><rect x="140" y="580" width="160" height="120" rx="10" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2"/><text x="160" y="615" fontSize="13" fontWeight="700" fill="#0F172A">Central Library</text><text x="160" y="645" fontSize="10" fill="#64748B">3-Storey • 120,000+ Titles</text></g>
+          <g filter="url(#buildingShadow)"><polygon points="750,470 940,450 970,550 780,570" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2"/><text x="815" y="495" fontSize="13" fontWeight="700" fill="#1E293B">Maharishi Vidya Mandir</text></g>
+          <g filter="url(#buildingShadow)"><rect x="900" y="340" width="180" height="64" rx="14" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="2"/><text x="955" y="367" fontSize="13" fontWeight="800" fill="#92400E">Rishab&apos;s Spot</text></g>
+          <g filter="url(#buildingShadow)"><rect x="1150" y="730" width="220" height="110" rx="10" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2"/><text x="1170" y="759" fontSize="12" fontWeight="700" fill="#1E40AF">AADYA R. CONSULTING</text></g>
+          <g filter="url(#buildingShadow)"><polygon points="520,130 1140,90 1200,320 1020,340 1000,270 660,290 640,360 480,340" fill="#FFFFFF" stroke="#64748B" strokeWidth="3.5"/><rect x="830" y="130" width="140" height="85" fill="#EFF6FF" stroke="#3B82F6" strokeWidth="2.5"/><text x="900" y="145" textAnchor="middle" fontSize="10" fontWeight="800" fill="#1E40AF">ROOM 204 • CS LAB</text></g>
+          <path d="M 420,950 L 460,780 L 510,540 L 570,390 L 640,360 L 760,250 L 787,225" fill="none" stroke="url(#routeGradient)" strokeWidth="8" strokeLinecap="round"/>
+          <path className="animated-route-flow" d="M 420,950 L 460,780 L 510,540 L 570,390 L 640,360 L 760,250 L 787,225 L 830,225 L 900,215" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round"/>
+          <g transform="translate(900,160)"><circle className="pulse-beacon" cx="0" cy="0" r="34" fill="#EA4335" opacity="0.4"/><g transform="translate(-18,-46)"><path d="M18 0C8.06 0 0 8.06 0 18C0 28.5 14.5 44 17.1 46.7C17.6 47.2 18.4 47.2 18.9 46.7C21.5 44 36 28.5 36 18C36 8.06 27.94 0 18 0Z" fill="#EA4335"/><circle cx="18" cy="18" r="7.5" fill="#FFFFFF"/><circle cx="18" cy="18" r="4" fill="#4F46E5"/></g></g>
+        </svg>
+        <div className="hidden sm:flex absolute bottom-2 right-2 md:bottom-3 md:right-4 z-10 items-center gap-2 bg-white/90 backdrop-blur px-3.5 py-1.5 rounded-full text-[11px] shadow-sm border"><span className="w-2 h-2 rounded-full bg-emerald-500"/><span className="font-semibold">MUIT Campus Spatial Mesh</span><span className="text-slate-400">|</span><span>Wi-Fi RTT Active (±0.8m)</span></div>
+      </div>
 
-            {/* Navigation preview — interactive */}
-            <div className="mt-8 hidden lg:block bg-white border border-zinc-200 rounded-2xl p-4 shadow-sm">
-              <div className="text-xs font-semibold tracking-widest uppercase text-zinc-500">Navigation Preview</div>
-              <div className="mt-3 grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
-                <label className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 block"><span className="text-xs text-zinc-500">From</span><select aria-label="From location" className="w-full bg-transparent text-sm font-semibold focus:outline-none" defaultValue="Main Gate">{locations.slice(0,8).map(l=><option key={l.id}>{l.name}</option>)}<option>Main Gate</option></select></label>
-                <button aria-label="Swap locations" onClick={()=>{}} className="w-8 h-8 rounded-full border bg-white flex items-center justify-center hover:bg-zinc-50 mb-2">⇄</button>
-                <label className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 block"><span className="text-xs text-zinc-500">To</span><select aria-label="To location" className="w-full bg-transparent text-sm font-semibold focus:outline-none" defaultValue="Central Library">{locations.slice(0,8).map(l=><option key={l.id}>{l.name}</option>)}<option>Central Library</option></select></label>
-              </div>
-              <div className="mt-3 flex items-center gap-2" role="group" aria-label="Travel mode">
-                {["Walking","Driving","Cycling"].map(m=><button key={m} className={`px-3 py-1 rounded-full text-xs font-medium border ${m==="Walking"?"bg-zinc-900 text-white border-zinc-900":"bg-white hover:bg-zinc-50"}`}>{m}</button>)}
-                <span className="ml-2 text-sm font-semibold">850 m · 10 min</span>
-                <Link href="/navigation" className="ml-auto text-sm font-semibold bg-indigo-600 text-white px-4 py-2 rounded-full hover:bg-indigo-700">Start Navigation →</Link>
-              </div>
+      {/* TopBar */}
+      <header className="absolute top-0 left-0 right-0 z-30 p-2 sm:p-3 md:p-4 flex justify-end md:justify-between pointer-events-none gap-2">
+        <div className="hidden md:flex pointer-events-auto bg-slate-900/95 text-white px-4 py-2 rounded-2xl items-center gap-2 shadow-xl border border-slate-700/60">
+          <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-indigo-500 to-red-500 flex items-center justify-center font-extrabold text-xs">U</div>
+          <div><div className="font-bold text-sm">UniNav<span className="text-red-500">.MUIT</span> <span className="text-[10px] bg-indigo-500/30 px-1.5 rounded">v3.4</span></div><p className="text-[10px] text-slate-400">Maharishi Univ. of Information Tech.</p></div>
+        </div>
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 bg-white/95 p-1 rounded-2xl shadow border text-[11px] sm:text-xs font-medium max-w-full">
+          <button onClick={()=>setMobileMode(false)} className={`px-2 sm:px-3 py-1.5 rounded-xl flex items-center gap-1 sm:gap-1.5 whitespace-nowrap ${!mobileMode?"bg-slate-900 text-white":"text-slate-600 hover:bg-slate-100"}`}><span className="material-symbols-outlined text-[16px]">domain</span><span className="hidden xs:inline">Explorer View</span><span className="xs:hidden">Explorer</span></button>
+          <button onClick={()=>setMobileMode(true)} className={`px-2 sm:px-3 py-1.5 rounded-xl flex items-center gap-1 sm:gap-1.5 whitespace-nowrap ${mobileMode?"bg-slate-900 text-white":"text-slate-600 hover:bg-slate-100"}`}><span className="material-symbols-outlined text-[16px]">smartphone</span><span className="hidden xs:inline">Phone Mode</span><span className="xs:hidden">Phone</span></button>
+        </div>
+      </header>
+
+      {/* Sidebar */}
+      <main className={`relative z-20 flex flex-col pointer-events-auto transition-all duration-300 ${mobileMode?"w-full md:max-w-[390px] h-[58dvh] sm:h-[65vh] md:h-[92vh] md:my-auto md:ml-6 mt-auto":"w-full md:w-[500px] h-[58dvh] sm:h-[65vh] md:h-full mt-auto md:mt-0"}`}>
+        <div className="w-full h-full bg-white shadow-2xl flex flex-col overflow-hidden md:rounded-r-3xl rounded-t-3xl md:border-r">
+          <div className="p-3.5 md:p-4 border-b space-y-3">
+            <div className="flex items-center bg-slate-50 rounded-2xl border px-3.5 py-2">
+              <span className="material-symbols-outlined text-slate-400 text-[20px] mr-2">search</span>
+              <input value={search} onChange={e=>setSearch(e.target.value)} className="w-full bg-transparent text-sm font-semibold focus:outline-none placeholder:text-slate-400" placeholder="Search hall..."/>
+              <span className="material-symbols-outlined text-[18px] text-indigo-600 ml-2">mic</span>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto text-xs font-medium" style={{scrollbarWidth:'none'}}>
+              <span className="shrink-0 px-3 py-1.5 rounded-full bg-slate-900 text-white">IT & AI Labs</span>
+              <span className="shrink-0 px-3 py-1.5 rounded-full bg-slate-100">Classrooms</span>
+              <span className="shrink-0 px-3 py-1.5 rounded-full bg-slate-100">Faculty Cabins</span>
+              <span className="shrink-0 px-3 py-1.5 rounded-full bg-slate-100">Rishab&apos;s Spot</span>
             </div>
           </div>
-
-          <div className="lg:sticky lg:top-[76px] space-y-4">
-            <CampusMap locations={locations} selectedId={selectedId} onSelect={(l)=>setSelectedId(l.id)} heightClass="h-[340px] lg:h-[380px]" />
-            <div className="flex items-center justify-between text-xs text-zinc-500">
-              <span>MUIT Lucknow — Sitapur Road, Lucknow 226013</span>
-              <Link href="/map" className="font-medium text-zinc-700 hover:text-zinc-900">Open full map →</Link>
+          <div className="px-4 py-2.5 bg-slate-50 border-b flex justify-between items-center">
+            <span className="text-xs font-bold uppercase text-slate-500 flex items-center gap-1"><span className="material-symbols-outlined text-[18px] text-indigo-600">layers</span>Floor:</span>
+            <div className="flex gap-1 font-mono font-bold text-xs">
+              {["B","G","1","2","3","4"].map(f=>(
+                <button key={f} onClick={()=>selectFloor(f)} className={`px-2.5 py-1 rounded-lg border ${floor===f?"bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-200":"bg-white text-slate-600"}`}>{f}</button>
+              ))}
             </div>
-            <HomeAIWidget />
           </div>
-        </div>
-      </section>
-
-      {/* Quick Actions */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {quickActions.map(a=>(
-            <Link key={a.title} href={a.href} className="group bg-white border border-zinc-200 rounded-2xl p-4 hover:shadow-md hover:border-zinc-300 transition-all">
-              <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${a.accent}`}><a.icon className="w-4.5 h-4.5"/></span>
-              <div className="mt-3 font-semibold text-sm text-zinc-900 group-hover:text-indigo-600 transition-colors">{a.title}</div>
-              <div className="text-sm text-zinc-500 leading-5">{a.desc}</div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-
-
-      {/* Features */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-10">
-        <div className="grid md:grid-cols-3 gap-4">
-          {features.map(f=>(
-            <div key={f.title} className="bg-white border border-zinc-200 rounded-2xl p-5 hover:shadow-sm hover:-translate-y-0.5 transition-all">
-              <span className="w-10 h-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center"><f.icon className="w-5 h-5"/></span>
-              <div className="mt-4 font-semibold text-zinc-900">{f.title}</div>
-              <div className="mt-1 text-sm leading-6 text-zinc-600">{f.desc}</div>
+          <div className="flex-1 overflow-y-auto styled-scrollbar divide-y">
+            <div className="h-48 bg-slate-900 relative overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuASWNskCL1tFzRGEvxYhS-ofgKBVTZ0uHWfmE1S7uRjV0BIBlaW1LRfGocxRsHd-oDIpYf2MTg36qPtU8B4ATnFc1EY1lR29bYTqK5uTuNyJkuO7SS7Vm9gPqzY-rB86r20gaWxNk_TgjatbZRT-VCHYsukk7rQB0aXYGSrA2DClcsvZk_VJaLGbgrNYg_-obYp948kwLcgTn-IlbzwpUT5aJMIPZMrdpxsz7QTmjKkiDvDkjhDTcUr1A" alt="campus" className="w-full h-full object-cover opacity-90"/>
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"/>
+              <div className="absolute bottom-3 left-4 text-white"><span className="bg-red-500 text-[10px] px-2 py-0.5 rounded font-bold">Academic Wing B</span><h1 className="text-xl font-extrabold">Room 204 (Advanced Systems Lab)</h1></div>
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Popular */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12">
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Popular Campus Locations</h2>
-          <Link href="/locations" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">View all →</Link>
-        </div>
-        <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {popular.map(p=>(
-            <div key={p.name} className="bg-white border border-zinc-200 rounded-2xl p-4 flex gap-3 hover:shadow-sm transition-shadow">
-              <span className="w-10 h-10 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-center shrink-0"><p.icon className="w-5 h-5 text-zinc-700"/></span>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-zinc-900 truncate">{p.name}</div>
-                <div className="text-xs font-medium text-indigo-600">{p.cat}</div>
-                <div className="text-xs text-zinc-500 truncate">{p.sub}</div>
-                <div className="mt-3 flex gap-2">
-                  <Link href="/map" className="text-xs font-medium border border-zinc-200 rounded-full px-3 py-1.5 hover:bg-zinc-50">View on Map</Link>
-                  <Link href="/navigation" className="text-xs font-semibold bg-zinc-900 text-white rounded-full px-3 py-1.5 hover:bg-zinc-800">Directions</Link>
+            <div className="p-4 space-y-4">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-slate-400 font-bold text-[10px]">Capacity</div><div className="font-bold">60 Desks</div></div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-slate-400 font-bold text-[10px]">AV & Tech</div><div className="font-bold">4K Dual Proj</div></div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border"><div className="text-slate-400 font-bold text-[10px]">Distance</div><div className="font-bold text-red-500">3 min walk</div></div>
+              </div>
+              <div className="rounded-2xl p-4 bg-slate-900 text-white text-xs">
+                <div className="flex justify-between mb-3"><span className="text-emerald-400 font-bold">● Indoor Navigation Active</span><span className="bg-white/10 px-2 rounded">Gate G1 ➔ Rm 204</span></div>
+                <div className="border-l-2 border-indigo-500/50 pl-3 space-y-2 ml-2">
+                  <p>Enter via <b>Main Entrance (Gate G1)</b></p>
+                  <p>Take <b className="text-indigo-300">Elevator B to Floor 2</b></p>
+                  <p>Turn Left past <b>Faculty Cabin 201</b> → Room 204</p>
                 </div>
+                <button onClick={recenter} className="w-full mt-3 py-2.5 bg-indigo-600 rounded-xl font-semibold flex items-center justify-center gap-1"><span className="material-symbols-outlined text-[16px]">play_arrow</span>Start Voice-Guided Indoor Nav</button>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-bold uppercase text-slate-500"><span>Nearby Campus Landmarks</span></div>
+                <div onClick={()=>highlight("rishab")} className="p-3 rounded-xl border border-amber-200 bg-amber-50/40 flex justify-between cursor-pointer"><span className="font-bold text-xs">Rishab&apos;s Spot</span><span className="text-xs font-mono">120m</span></div>
+                <div onClick={()=>highlight("school")} className="p-3 rounded-xl border flex justify-between cursor-pointer"><span className="font-bold text-xs">Maharishi Vidya Mandir School</span><span className="text-xs font-mono">180m</span></div>
+                <div onClick={()=>highlight("library")} className="p-3 rounded-xl border flex justify-between cursor-pointer"><span className="font-bold text-xs">Central Library</span><span className="text-xs font-mono">240m</span></div>
+                <div onClick={()=>highlight("consulting")} className="p-3 rounded-xl border flex justify-between cursor-pointer"><span className="font-bold text-xs">Aadya R. Consulting / IT Wing</span><span className="text-xs font-mono">310m</span></div>
               </div>
             </div>
+          </div>
+          <footer className="p-3 bg-slate-50 border-t flex justify-between text-xs"><span className="font-semibold">● MUIT Wi-Fi Connected</span><a href="#" className="text-indigo-600 font-semibold">Helpdesk →</a></footer>
+        </div>
+      </main>
+
+      {/* Floating tools - hidden on mobile to avoid overlap, visible on md+ */}
+      <div className="hidden md:flex absolute top-20 md:top-6 right-4 z-10 md:z-20 flex-col gap-2">
+        <div className="bg-white/95 rounded-2xl p-1.5 flex flex-col gap-1 shadow border text-xs font-mono font-bold">
+          {["4","3","2","1","G","B"].map(f=>(
+            <button key={f} onClick={()=>selectFloor(f)} className={`w-8 h-8 rounded-xl ${floor===f?"bg-indigo-600 text-white":"hover:bg-slate-100 text-slate-600"}`}>{f}</button>
           ))}
         </div>
-      </section>
-
-      {/* Categories */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Browse by Category</h2>
-        <div className="mt-4 flex gap-2 overflow-x-auto scrollbar-none pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {categories.map(c=>(
-            <Link key={c.label} href={`/map`} className="shrink-0 bg-white border border-zinc-200 rounded-2xl px-4 py-3 flex items-center gap-2.5 hover:bg-zinc-50 hover:border-zinc-300 transition-colors">
-              <span className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center"><c.icon className="w-4 h-4"/></span>
-              <span className="text-sm font-medium text-zinc-900 whitespace-nowrap">{c.label}</span>
-            </Link>
-          ))}
+        <div className="bg-white/95 rounded-2xl p-1 flex flex-col gap-1 shadow border">
+          <button onClick={()=>zoomMap(1.2)} className="p-2 hover:bg-slate-100 rounded-xl"><span className="material-symbols-outlined text-[18px]">add</span></button>
+          <button onClick={()=>zoomMap(0.83)} className="p-2 hover:bg-slate-100 rounded-xl"><span className="material-symbols-outlined text-[18px]">remove</span></button>
         </div>
-      </section>
-
-      {/* How it works */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12">
-        <div className="bg-zinc-900 rounded-2xl p-6 sm:p-8 text-white">
-          <h2 className="text-xl sm:text-2xl font-bold">How it works</h2>
-          <div className="mt-6 grid md:grid-cols-3 gap-6 relative">
-            <div className="hidden md:block absolute top-[18px] left-[14%] right-[14%] h-px bg-white/20" />
-            {[
-              { n:"01", t:"Search", d:"Search for any building, classroom, department or facility." },
-              { n:"02", t:"Select", d:"View location details and select your destination." },
-              { n:"03", t:"Navigate", d:"Get Google Maps directions with distance and estimated travel time." },
-            ].map(s=>(
-              <div key={s.n} className="relative">
-                <div className="w-9 h-9 rounded-full bg-white text-zinc-900 flex items-center justify-center text-sm font-bold">{s.n}</div>
-                <div className="mt-3 font-semibold">{s.t}</div>
-                <div className="text-sm text-zinc-400 leading-6">{s.d}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Trust */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-10">
-        <div className="bg-white border border-zinc-200 rounded-2xl p-6 sm:p-8">
-          <h2 className="text-xl font-bold tracking-tight text-zinc-900">Built for modern campuses</h2>
-          <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-6 text-sm">
-            {[
-              { t:"Google Maps Integration", d:"Maps JavaScript, Places and Routes APIs with graceful fallback." },
-              { t:"Campus-Specific Data", d:"Custom buildings, rooms, departments stored in PostgreSQL." },
-              { t:"Real-Time Route Info", d:"Distance, ETA, travel modes and step-by-step instructions." },
-              { t:"Responsive Design", d:"Map-first workspace, bottom sheets on mobile, accessible controls." },
-              { t:"Secure Authentication", d:"JWT, bcrypt, RBAC — STUDENT / FACULTY / VISITOR / ADMIN." },
-              { t:"Production Ready", d:"Debounced search, loading/empty/error states, optimized rendering." },
-            ].map(i=>(
-              <div key={i.t} className="flex gap-3">
-                <span className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0"><Shield className="w-4 h-4"/></span>
-                <div><div className="font-semibold text-zinc-900">{i.t}</div><div className="text-zinc-600 leading-6">{i.d}</div></div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* MUIT Location Embed */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-10 pb-12">
-        <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-6 sm:p-8 pb-4">
-            <h2 className="text-xl font-bold tracking-tight text-zinc-900 flex items-center gap-2"><MapPin className="w-5 h-5 text-indigo-600"/> Maharishi University of Information Technology — Lucknow Campus</h2>
-            <p className="text-sm text-zinc-500 mt-1">Sitapur Road, P.O. Maharishi Vidya Mandir, Lucknow - 226013, Uttar Pradesh, India • IIM Road, Sitapur Bypass</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <a href="https://www.google.com/maps/place/Maharishi+University+of+Information+Technology+Lucknow+Campus" target="_blank" rel="noopener noreferrer" className="text-xs font-medium bg-zinc-900 text-white px-3 py-1.5 rounded-full hover:bg-zinc-800">Open in Google Maps</a>
-              <a href="/map" className="text-xs font-medium border border-zinc-200 px-3 py-1.5 rounded-full hover:bg-zinc-50">Explore Campus Map</a>
-              <a href="/navigation" className="text-xs font-medium border border-zinc-200 px-3 py-1.5 rounded-full hover:bg-zinc-50">Get Directions</a>
-            </div>
-          </div>
-          <div className="w-full h-[380px] sm:h-[450px] bg-zinc-100">
-            <iframe
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3557.1614614537884!2d80.9253561761692!3d26.93009535934199!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x399956f63b4f2327%3A0xb820bdfd92601785!2sMaharishi%20University%20of%20Information%20Technology%20Lucknow%20Campus!5e0!3m2!1sen!2sin!4v1787508871997!5m2!1sen!2sin"
-              width="100%"
-              height="100%"
-              style={{ border: 0 }}
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
-              title="MUIT Lucknow Campus Map"
-            />
-          </div>
-        </div>
-      </section>
+        <button onClick={recenter} className="p-2.5 bg-white rounded-2xl shadow border"><span className="material-symbols-outlined text-[20px] text-red-500">my_location</span></button>
+      </div>
     </div>
-  )
+    </>
+  );
 }

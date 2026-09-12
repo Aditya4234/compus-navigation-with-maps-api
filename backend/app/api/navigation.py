@@ -57,12 +57,31 @@ async def compute_route(payload: NavigationRequest, db: Session = Depends(get_db
 
 @router.post("/matrix")
 async def compute_matrix(payload: dict, db: Session = Depends(get_db)):
-    # simple matrix placeholder - for compatibility
-    origins = payload.get("origins", [])
-    destinations = payload.get("destinations", [])
-    travel_mode = payload.get("travel_mode", "WALK")
-    # not implemented fully, return empty
-    return {"success": True, "origins": origins, "destinations": destinations, "travel_mode": travel_mode}
+    from app.services.maps_service import haversine, format_distance, format_duration, SPEEDS
+    from app.schemas.navigation import TravelMode
+    origins = payload.get("origins") or []
+    destinations = payload.get("destinations") or []
+    try:
+        travel_mode = TravelMode(payload.get("travel_mode", "WALK"))
+    except ValueError:
+        travel_mode = TravelMode.WALK
+    speed = SPEEDS.get(travel_mode, 1.4)
+    rows = []
+    for o in origins:
+        row = []
+        olat, olng = float(o.get("latitude", o.get("lat", 0))), float(o.get("longitude", o.get("lng", 0)))
+        for d in destinations:
+            dlat, dlng = float(d.get("latitude", d.get("lat", 0))), float(d.get("longitude", d.get("lng", 0)))
+            dist = haversine(olat, olng, dlat, dlng)
+            dur = dist / speed if speed else dist
+            row.append({
+                "distance_meters": dist,
+                "duration_seconds": dur,
+                "distance_text": format_distance(dist),
+                "duration_text": format_duration(dur),
+            })
+        rows.append(row)
+    return {"success": True, "travel_mode": travel_mode.value, "matrix": rows}
 
 @router.get("/history", response_model=List[NavigationHistoryResponse])
 def get_history(skip: int = 0, limit: int = 50, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):

@@ -299,12 +299,30 @@ def update_school(school_id:int, payload:SchoolUpdate, db:Session=Depends(get_db
     db.commit(); db.refresh(s); return s
 
 # Timetable
+def _serialize_timetable(db: Session, t):
+    building = db.query(Building).filter(Building.id == t.building_id).first() if t.building_id else None
+    room = db.query(Room).filter(Room.id == t.room_id).first() if t.room_id else None
+    return {
+        "id": t.id,
+        "user_id": t.user_id,
+        "day_of_week": t.day_of_week,
+        "start_time": t.start_time,
+        "end_time": t.end_time,
+        "subject": t.subject,
+        "room_id": t.room_id,
+        "building_id": t.building_id,
+        "room": room.room_number if room else None,
+        "room_name": room.name if room else None,
+        "building": building.name if building else None,
+    }
+
 @timetable_router.get("")
-def list_timetable(user_id:Optional[int]=None, db:Session=Depends(get_db)):
+def list_timetable(user_id: Optional[int] = None, db: Session = Depends(get_db)):
     from app.models.indoor import Timetable
-    q=db.query(Timetable)
-    if user_id: q=q.filter(Timetable.user_id==user_id)
-    return q.all()
+    q = db.query(Timetable)
+    if user_id:
+        q = q.filter(Timetable.user_id == user_id)
+    return [_serialize_timetable(db, t) for t in q.all()]
 
 @timetable_router.get("/next")
 def next_class(user_id:Optional[int]=None, db:Session=Depends(get_db)):
@@ -313,7 +331,7 @@ def next_class(user_id:Optional[int]=None, db:Session=Depends(get_db)):
     # Resolve user: param or demo student
     u=None
     if user_id: u=db.query(User).filter(User.id==user_id).first()
-    if not u: u=db.query(User).filter(User.email=="student@campusnav.edu").first()
+    if not u: u=db.query(User).filter(User.email.in_(["student@muit.in","student@campusnav.edu"])).first()
     if not u: raise HTTPException(404, "User not found")
     # naive: return soonest upcoming in week (Monday)
     tts=db.query(Timetable).filter(Timetable.user_id==u.id).order_by(Timetable.day_of_week, Timetable.start_time).all()
