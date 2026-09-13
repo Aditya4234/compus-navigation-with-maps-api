@@ -28,6 +28,9 @@ class UserResponse(BaseModel):
     username: Optional[str] = None
     email: str
     role: UserRole
+    clerk_user_id: Optional[str] = None
+    student_id: Optional[str] = None
+    avatar_url: Optional[str] = None
     department_id: Optional[int] = None
     is_active: bool
     created_at: Optional[datetime] = None

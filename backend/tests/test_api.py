@@ -22,9 +22,9 @@ app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 
 def test_register_and_login():
-    r = client.post("/api/v1/auth/register", json={"name": "Test User", "email": "testuser@example.com", "password": "test123", "role": "STUDENT"})
+    r = client.post("/api/v1/auth/register", json={"name": "Test User", "email": "testuser@muit.in", "password": "test1234", "role": "STUDENT"})
     assert r.status_code in [200, 400]  # 400 if already exists
-    r2 = client.post("/api/v1/auth/login", json={"email": "testuser@example.com", "password": "test123"})
+    r2 = client.post("/api/v1/auth/login", json={"email": "testuser@muit.in", "password": "test1234"})
     assert r2.status_code == 200
     data = r2.json()
     assert "access_token" in data
@@ -58,3 +58,36 @@ def test_invalid_coordinates():
     }
     r = client.post("/api/v1/navigation/route", json=payload)
     assert r.status_code == 400
+
+def test_clerk_session_requires_config():
+    # Clerk is not configured in the test env -> bridge must refuse, not trust client input.
+    r = client.post("/api/v1/auth/clerk/session", json={"token": "not-a-clerk-token"})
+    assert r.status_code == 400
+
+def test_clerk_webhook_syncs_user():
+    payload = {
+        "type": "user.created",
+        "data": {
+            "id": "user_2test_clerk_sync_123",
+            "email_addresses": [{"email_address": "riya.sharma@muit.in"}],
+            "first_name": "Riya",
+            "last_name": "Sharma",
+            "image_url": "https://img.clerk.com/avatar.png",
+            "public_metadata": {"role": "STUDENT", "student_id": "MUIT-2026-045"},
+        },
+    }
+    # Dev mode (no CLERK_WEBHOOK_SECRET) accepts unsigned webhooks.
+    r = client.post("/api/v1/auth/clerk/webhook", json=payload)
+    assert r.status_code == 200
+    assert r.json()["received"] == "user.created"
+
+    db = TestingSessionLocal()
+    try:
+        from app.models.user import User
+        user = db.query(User).filter(User.clerk_user_id == "user_2test_clerk_sync_123").first()
+        assert user is not None
+        assert user.email == "riya.sharma@muit.in"
+        assert user.role.value == "STUDENT"
+        assert user.student_id == "MUIT-2026-045"
+    finally:
+        db.close()

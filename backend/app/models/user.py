@@ -14,6 +14,9 @@ class UserRole(str, enum.Enum):
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
+    clerk_user_id = Column(String(255), unique=True, index=True, nullable=True)
+    student_id = Column(String(100), index=True, nullable=True)
+    avatar_url = Column(String(500), nullable=True)
     name = Column(String(100), nullable=False)
     username = Column(String(100), unique=True, index=True, nullable=True)
     email = Column(String(255), unique=True, index=True, nullable=False)

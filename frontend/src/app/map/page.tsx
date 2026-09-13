@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { locationsAPI, buildingsAPI, floorsAPI, indoorAPI, roomsAPI } from "@/lib/api";
 import dynamic from "next/dynamic";
 const CampusMap = dynamic(()=> import("@/components/map/CampusMap"), { ssr:false, loading: ()=> <div className="w-full h-[520px] bg-zinc-50 border border-zinc-200 rounded-3xl animate-pulse"/> });
@@ -7,7 +8,7 @@ const FloorMap = dynamic(()=> import("@/components/indoor/FloorMap"), { ssr:fals
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import VerticalFloorSelector from "@/components/indoor/VerticalFloorSelector";
-import { Search, MapPin, Navigation, Crosshair, Mic, Clock, Heart, GraduationCap, FlaskConical, BookOpen, Home as HomeIcon, Utensils, Car, Cross, Building2, Trophy, Shield, Layers, Sparkles, ChevronRight, Share2, Bookmark, X } from "lucide-react";
+import { Search, MapPin, Navigation, Crosshair, Mic, Clock, Heart, GraduationCap, FlaskConical, BookOpen, Home as HomeIcon, Utensils, Car, Cross, Building2, Trophy, Shield, Sparkles, ChevronRight, Share2, Bookmark, X } from "lucide-react";
 import { MUIT_CENTER } from "@/lib/campus";
 
 type Category = { id:string; label:string; icon:any };
@@ -37,7 +38,8 @@ function formatDist(m:number){ return m<1000 ? `${Math.round(m)} m` : `${(m/1000
 function formatEta(m:number){ const min=Math.max(1,Math.round(m/80)); return `${min} min`; }
 
 export default function MapPage(){
-  const {user}=useAuth();
+  const searchParams = useSearchParams();
+  const {user, requireLogin}=useAuth();
   const greeting = ()=>{
     const h=new Date().getHours();
     if(h<12) return "Good Morning";
@@ -97,6 +99,16 @@ export default function MapPage(){
     setSelected(loc);
     if(loc?.building_id){ setSelBuilding(loc.building_id); setMode("indoor"); }
   };
+
+  // Auto-select location from URL param ?location=ID
+  useEffect(()=>{
+    const locId = searchParams.get("location");
+    if(locId && locations.length > 0){
+      const loc = locations.find((l:any)=> String(l.id) === locId);
+      if(loc) handleSelect(loc);
+    }
+  },[searchParams, locations]);
+
   const toggleFav=(id:number)=>{
     const next={...favorites, [id]: !favorites[id]};
     if(!next[id]) delete (next as any)[id];
@@ -164,7 +176,7 @@ export default function MapPage(){
                 {categories.slice(1).map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
             </div>
-            <button className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-full hover:bg-zinc-50">
+            <button onClick={()=> requireLogin(()=>{})} className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-full hover:bg-zinc-50">
               <Search className="w-4 h-4"/> Search this area
             </button>
           </div>

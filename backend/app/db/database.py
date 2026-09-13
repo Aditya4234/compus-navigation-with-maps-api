@@ -24,8 +24,18 @@ def ensure_schema():
             cols = [row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()]
         except Exception:
             return
-        if cols and "username" not in cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN username VARCHAR(100)"))
+        if not cols:
+            return
+        # name -> SQL type for columns added after the first schema creation
+        additional = {
+            "username": "VARCHAR(100)",
+            "clerk_user_id": "VARCHAR(255)",
+            "student_id": "VARCHAR(100)",
+            "avatar_url": "VARCHAR(500)",
+        }
+        for col, col_type in additional.items():
+            if col not in cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {col_type}"))
 
 def get_db():
     db = SessionLocal()

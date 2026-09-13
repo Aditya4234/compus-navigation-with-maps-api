@@ -1,21 +1,33 @@
 "use client";
 import { useEffect, useState } from "react";
 import { locationsAPI } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 import Link from "next/link";
 import { Search, MapPin } from "lucide-react";
 export default function LocationsPage(){
+  const { requireLogin } = useAuth();
   const [locations,setLocations]=useState<any[]>([]);
   const [q,setQ]=useState("");
   const [category,setCategory]=useState("All");
   const [loading,setLoading]=useState(true);
-  useEffect(()=>{ setLoading(true); locationsAPI.list().then(r=>setLocations(r.data)).finally(()=>setLoading(false)); },[]);
-  const search=async()=>{
+
+  const doSearch=async(term:string,cat:string)=>{
     setLoading(true);
     try{
-      if(!q){ const r=await locationsAPI.list(); setLocations(r.data); }
-      else { const res=await locationsAPI.search(q, category!=="All"?{category}:undefined); setLocations(res.data); }
+      if(!term){ const r=await locationsAPI.list(); setLocations(r.data); }
+      else { const res=await locationsAPI.search(term, cat!=="All"?{category:cat}:undefined); setLocations(res.data); }
     } finally { setLoading(false); }
   };
+
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const qParam=params.get("q");
+    if(qParam){ setQ(qParam); doSearch(qParam, "All"); }
+    else { locationsAPI.list().then(r=>setLocations(r.data)).finally(()=>setLoading(false)); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+
+  const search=()=>{ requireLogin(()=>doSearch(q, category)); };
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
       <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Campus Locations</h1>

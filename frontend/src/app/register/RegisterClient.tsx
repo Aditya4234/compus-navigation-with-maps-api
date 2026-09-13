@@ -2,8 +2,14 @@
 import RegisterBrandPanel from "@/components/auth/RegisterBrandPanel";
 import RegisterForm from "@/components/auth/RegisterForm";
 import { MapPin } from "lucide-react";
+import { CLERK_ENABLED } from "@/lib/clerk";
+import { ClerkAuthShell, ClerkSignUpCard } from "@/components/auth/ClerkAuth";
 
 export default function RegisterClient() {
+  if (CLERK_ENABLED) {
+    return <ClerkAuthShell><ClerkSignUpCard /></ClerkAuthShell>;
+  }
+
   return (
     <div className="min-h-[calc(100vh-68px-56px)] bg-[#fcfcfc] lg:bg-white flex">
       {/* Left Brand Panel - 52% on desktop */}

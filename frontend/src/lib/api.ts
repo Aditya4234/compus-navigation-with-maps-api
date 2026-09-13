@@ -60,6 +60,7 @@ export const authAPI = {
   reset: (token: string, new_password: string) => api.post("/auth/reset-password", { token, new_password }),
   changePassword: (old_password: string, new_password: string) => api.post("/auth/change-password", { old_password, new_password }),
   logoutSecure: () => api.post("/auth/logout-secure"),
+  clerkSession: (token: string) => api.post("/auth/clerk/session", { token }),
 };
 
 export const locationsAPI = {

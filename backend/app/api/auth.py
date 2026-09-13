@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -11,6 +11,8 @@ from app.core.security import (
 )
 from app.core.deps import get_current_user, security
 from app.core.config import settings
+from app.core.clerk import verify_clerk_token, verify_clerk_webhook, get_or_create_clerk_user, sync_user_from_webhook, deactivate_user
+import json
 import secrets
 import re
 from datetime import datetime, timedelta
@@ -95,6 +97,52 @@ def logout(token_creds: HTTPAuthorizationCredentials = Depends(security), curren
 def logout_secure(token_creds: HTTPAuthorizationCredentials = Depends(security), current_user: User = Depends(get_current_user)):
     blacklist_token(token_creds.credentials)
     return {"success": True, "message": "Logged out"}
+
+# --- Clerk session bridge (Phase 7) ---
+# Frontend sends the Clerk session token after a Clerk sign-in; the backend verifies
+# it against Clerk's JWKS (never trusts client headers) and returns the campus User.
+
+class ClerkSessionRequest(BaseModel):
+    token: str
+
+@router.post("/clerk/session", response_model=Token)
+def clerk_session(payload: ClerkSessionRequest, db: Session = Depends(get_db)):
+    if not settings.clerk_enabled:
+        raise HTTPException(status_code=400, detail="Clerk authentication is not configured")
+    claims = verify_clerk_token(payload.token)
+    if not claims:
+        raise HTTPException(status_code=401, detail="Invalid or expired Clerk session")
+    user = get_or_create_clerk_user(db, claims)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=400, detail="Inactive user")
+    return {"access_token": payload.token, "token_type": "bearer", "user": user}
+
+@router.post("/clerk/webhook")
+async def clerk_webhook(request: Request, db: Session = Depends(get_db)):
+    """Receive Clerk user lifecycle events (user.created/user.updated/user.deleted).
+
+    Configure in Clerk Dashboard -> Webhooks -> Endpoint:
+        URL: https://<backend-host>/api/v1/auth/clerk/webhook
+        Events: user.created, user.updated, user.deleted
+    Signature is verified with CLERK_WEBHOOK_SECRET (Svix scheme).
+    """
+    raw_body = await request.body()
+    try:
+        payload = json.loads(raw_body or b"{}")
+    except (ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    if not verify_clerk_webhook(raw_body, request.headers):
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+
+    event_type = payload.get("type")
+    data = payload.get("data") or {}
+
+    if event_type in ("user.created", "user.updated", "session.created"):
+        sync_user_from_webhook(db, data)
+    elif event_type == "user.deleted":
+        deactivate_user(db, data)
+    return {"success": True, "received": event_type}
 
 class ForgotRequest(BaseModel):
     email: EmailStr

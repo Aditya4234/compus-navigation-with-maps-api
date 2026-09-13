@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { ClerkProvider } from "@clerk/nextjs";
 import { AuthProvider } from "@/hooks/useAuth";
 import RegisterSW from "@/components/pwa/RegisterSW";
 import ConditionalChrome from "@/components/ui/ConditionalChrome";
@@ -35,6 +36,7 @@ export const viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   return (
     <html lang="en">
       <head>
@@ -46,9 +48,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen bg-[#fcfcfc] flex flex-col antialiased pb-[72px] lg:pb-0">
         <RegisterSW />
-        <AuthProvider>
-          <ConditionalChrome>{children}</ConditionalChrome>
-        </AuthProvider>
+        {clerkPublishableKey ? (
+          <ClerkProvider publishableKey={clerkPublishableKey}>
+            <AuthProvider>
+              <ConditionalChrome>{children}</ConditionalChrome>
+            </AuthProvider>
+          </ClerkProvider>
+        ) : (
+          <AuthProvider>
+            <ConditionalChrome>{children}</ConditionalChrome>
+          </AuthProvider>
+        )}
       </body>
     </html>
   );

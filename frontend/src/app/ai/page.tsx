@@ -4,10 +4,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Sparkles,
-  Pencil,
-  Code2,
-  Search,
-  Lightbulb,
   AtSign,
   Settings2,
   MapPin,
@@ -26,46 +22,9 @@ import CampusMap from "@/components/map/CampusMap";
 // --- Styles matching template intent ---
 const pageStyle: CSSProperties = { minHeight: "100%" };
 const composerInputStyle: CSSProperties = { minHeight: 84 };
-const categoriesStyle: CSSProperties = { paddingInline: "var(--spacing-3, 12px)" };
-
-// Suggestion cards per category (template exact copy, adapted)
-const CATEGORY_SUGGESTIONS: Record<string, Array<{ heading: string; body: string; prompt: string }>> = {
-  writing: [
-    { heading: "Draft a professional email", body: "Compose a clear, polished email for any audience", prompt: "Help me draft a professional email" },
-    { heading: "Improve my writing", body: "Enhance the clarity, tone, and flow of my text", prompt: "Review and improve the following text:" },
-    { heading: "Create a project proposal", body: "Write a proposal with goals, timeline, and deliverables", prompt: "Help me write a project proposal for" },
-    { heading: "Summarize a document", body: "Condense a long document into key takeaways", prompt: "Summarize the following document into key points:" },
-  ],
-  coding: [
-    { heading: "Debug my code", body: "Find and fix issues in a code snippet", prompt: "Help me debug the following code:" },
-    { heading: "Write a function", body: "Generate a well-typed function with error handling", prompt: "Write a function that" },
-    { heading: "Explain this code", body: "Break down complex code into understandable pieces", prompt: "Explain what the following code does:" },
-    { heading: "Review my pull request", body: "Check for bugs, performance, and best practices", prompt: "Review this code for bugs and improvements:" },
-  ],
-  research: [
-    { heading: "Compare options", body: "Analyze pros and cons of different approaches", prompt: "Compare the pros and cons of" },
-    { heading: "Explain a concept", body: "Break down a complex topic in simple terms", prompt: "Explain the concept of" },
-    { heading: "Find best practices", body: "Research standards and recommended approaches", prompt: "What are the best practices for" },
-    { heading: "Summarize findings", body: "Compile research into a structured overview", prompt: "Summarize the key findings on" },
-  ],
-  creative: [
-    { heading: "Brainstorm ideas", body: "Generate creative concepts for a project", prompt: "Brainstorm ideas for" },
-    { heading: "Write a story", body: "Create an engaging narrative with characters", prompt: "Write a short story about" },
-    { heading: "Design a concept", body: "Explore product or visual design ideas", prompt: "Help me design a concept for" },
-    { heading: "Create a tagline", body: "Craft a memorable phrase for a brand or product", prompt: "Create a catchy tagline for" },
-  ],
-};
-
-const CATEGORIES = [
-  { key: "writing", label: "Writing", icon: Pencil },
-  { key: "coding", label: "Coding", icon: Code2 },
-  { key: "research", label: "Research", icon: Search },
-  { key: "creative", label: "Creative", icon: Lightbulb },
-] as const;
 
 const MODE_OPTIONS = [
   { key: "auto", label: "Auto", icon: Sparkles },
-  ...CATEGORIES,
   { key: "sensitive", label: "Sensitive", icon: Lock },
   { key: "deep", label: "Deep Mode", icon: Clock3 },
 ] as const;
@@ -99,7 +58,6 @@ export default function AIChatTemplate() {
   const router = useRouter();
   const { user } = useAuth();
   const [mode, setMode] = useState<string>("auto");
-  const [category, setCategory] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [loading, setLoading] = useState(false);
@@ -121,7 +79,6 @@ export default function AIChatTemplate() {
   const shouldFocusRef = useRef(false);
 
   const activeMode = MODE_OPTIONS.find((m) => m.key === mode) ?? MODE_OPTIONS[0];
-  const suggestions = category ? CATEGORY_SUGGESTIONS[category] : null;
 
   const firstName = user?.name?.split(" ")[0] || "Andrew";
 
@@ -146,11 +103,6 @@ export default function AIChatTemplate() {
   const insertToken = (label: string) => {
     // Orange token style — insert as plain token text for visual parity
     setInput((prev) => (prev ? `${prev} ${label} ` : `${label} `));
-    composerRef.current?.focus();
-  };
-
-  const applySuggestion = (prompt: string) => {
-    setInput(prompt + " ");
     composerRef.current?.focus();
   };
 
@@ -233,20 +185,15 @@ export default function AIChatTemplate() {
           setMessages((m) => [...m, { role: "assistant", text: aiRes.response, card }]);
           if (card?.latitude && card?.longitude) {
             setFoundLocation(card);
-            setShowMap(true);
+            // Redirect to map page with location
+            router.push(`/map?location=${card.id || ""}`);
           } else if (card?.name) {
             // Try to resolve card name to campus location for map
             const resolved = await locationsAPI.search(card.name).then((r) => r.data?.[0]).catch(() => null);
             if (resolved?.latitude) {
               setFoundLocation(resolved);
-              setShowMap(true);
-              // enrich card with coordinates for buttons
-              setMessages((m) => {
-                const copy = [...m];
-                const last = copy[copy.length - 1];
-                if (last?.card) last.card = { ...last.card, latitude: resolved.latitude, longitude: resolved.longitude, id: resolved.id };
-                return copy;
-              });
+              // Redirect to map page with location
+              router.push(`/map?location=${resolved.id || ""}`);
             }
           }
         }
@@ -264,15 +211,16 @@ export default function AIChatTemplate() {
         }
         if (loc) {
           setFoundLocation(loc);
-          setShowMap(true);
           setMessages((m) => [
             ...m,
             {
               role: "assistant",
-              text: `${loc.name} is in ${loc.floor || loc.building || "campus"} — ${loc.description || "MUIT Lucknow."}\nTap View on Map or Get Directions to open it.`,
+              text: `${loc.name} is in ${loc.floor || loc.building || "campus"} — ${loc.description || "MUIT Lucknow."}`,
               card: loc,
             },
           ]);
+          // Auto-redirect to map page with location selected
+          router.push(`/map?location=${loc.id}`);
         } else {
           setMessages((m) => [
             ...m,
@@ -453,46 +401,6 @@ export default function AIChatTemplate() {
             </div>
           </div>
 
-          {/* Category filters + suggestion cards */}
-          <div className="flex flex-col gap-6" style={categoriesStyle}>
-            <div className="flex flex-wrap gap-2">
-              {CATEGORIES.map((cat) => {
-                const active = category === cat.key;
-                const Icon = cat.icon;
-                return (
-                  <button
-                    key={cat.key}
-                    onClick={() => setCategory(active ? null : cat.key)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
-                      active ? "bg-zinc-900 text-white border-zinc-900 shadow" : "bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {suggestions && (
-              <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
-                {suggestions.map((s) => (
-                  <button
-                    key={s.heading}
-                    onClick={() => {
-                      applySuggestion(s.prompt);
-                      if (category) setMode(category);
-                    }}
-                    className="text-left bg-white border border-zinc-200 rounded-2xl p-4 hover:shadow-sm hover:border-zinc-300 transition-all"
-                  >
-                    <div className="font-semibold text-sm text-zinc-900">{s.heading}</div>
-                    <div className="text-xs text-zinc-500 mt-1 leading-5">{s.body}</div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Messages + inline map (location opens here) */}
           {(messages.length > 0 || loading) && (
             <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
@@ -535,15 +443,12 @@ export default function AIChatTemplate() {
                               <Navigation className="w-3 h-3" /> Get Directions
                             </Link>
                             {m.card.latitude && (
-                              <button
-                                onClick={() => {
-                                  setFoundLocation(m.card);
-                                  setShowMap(true);
-                                }}
+                              <Link
+                                href={`/map?location=${m.card.id || ""}`}
                                 className="text-xs font-medium border bg-white px-3 py-1.5 rounded-full hover:bg-zinc-50"
                               >
-                                Show on Map
-                              </button>
+                                Open on Map
+                              </Link>
                             )}
                           </div>
                         </div>

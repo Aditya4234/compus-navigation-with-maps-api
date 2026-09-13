@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { CLERK_ENABLED } from "@/lib/clerk";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ClerkAuthShell, ClerkSignInCard } from "@/components/auth/ClerkAuth";
 import { Eye, EyeOff, Loader2, MapPin, Navigation } from "lucide-react";
 
 export default function LoginClient() {
@@ -14,6 +16,10 @@ export default function LoginClient() {
   const [errors, setErrors] = useState<{ universityId?: string; password?: string }>({});
   const [apiError, setApiError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  if (CLERK_ENABLED) {
+    return <ClerkAuthShell><ClerkSignInCard /></ClerkAuthShell>;
+  }
 
   const validate = () => {
     const n: typeof errors = {};
