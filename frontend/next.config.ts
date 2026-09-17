@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
               "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com https://*.clerk.accounts.dev https://*.clerk.dev",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.clerk.accounts.dev",
               "img-src 'self' data: https://maps.gstatic.com https://maps.googleapis.com https://img.clerk.com https://*.clerk.accounts.dev https://*.clerk.dev",
-              "connect-src 'self' http://localhost:8000 http://localhost:8001 https://maps.googleapis.com https://routes.googleapis.com https://*.clerk.accounts.dev wss://*.clerk.accounts.dev https://*.clerk.dev",
+              "connect-src 'self' http://localhost:8000 http://localhost:8001 https://maps.googleapis.com https://routes.googleapis.com https://fonts.googleapis.com https://*.clerk.accounts.dev wss://*.clerk.accounts.dev https://*.clerk.dev",
               "font-src 'self' https://fonts.gstatic.com data: https://*.clerk.accounts.dev",
               "frame-src 'self' https://www.google.com https://*.clerk.accounts.dev https://accounts.clerk.com",
             ].join("; "),

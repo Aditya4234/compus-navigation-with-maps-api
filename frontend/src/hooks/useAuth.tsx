@@ -94,6 +94,10 @@ function LegacyProvider({ children }: { children: ReactNode }) {
 
   const login = async (username:string,password:string)=>{
     const res = await authAPI.login({username,password});
+    if(res.status !== 200 || !res.data?.access_token){
+      const msg = res.data?.detail || res.data?.message || "Invalid credentials";
+      throw new Error(typeof msg === "string" ? msg : "Invalid university ID or password.");
+    }
     localStorage.setItem("token", res.data.access_token);
     setToken(res.data.access_token);
     setUser(res.data.user);
@@ -101,6 +105,10 @@ function LegacyProvider({ children }: { children: ReactNode }) {
   };
   const register = async (data:any)=>{
     const res = await authAPI.register(data);
+    if(res.status !== 200 || !res.data?.access_token){
+      const msg = res.data?.detail || res.data?.message || "Registration failed";
+      throw new Error(typeof msg === "string" ? msg : "Registration failed");
+    }
     localStorage.setItem("token", res.data.access_token);
     setToken(res.data.access_token);
     setUser(res.data.user);

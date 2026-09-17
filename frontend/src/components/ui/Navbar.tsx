@@ -89,7 +89,10 @@ export default function Navbar(){
               )
             })}
             {user?.role==="ADMIN" && (
-              <Link href="/admin" className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium ${isActive("/admin") ? "bg-zinc-900 text-white shadow" : "text-zinc-600 hover:text-zinc-900"}`}>Admin</Link>
+              <>
+                <Link href="/admin" className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium ${isActive("/admin") && !isActive("/admin/locations") && !isActive("/admin/campus-builder") ? "bg-zinc-900 text-white shadow" : "text-zinc-600 hover:text-zinc-900"}`}>Admin</Link>
+                <Link href="/admin/locations" className={`px-3.5 py-1.5 rounded-full text-[13px] font-medium ${isActive("/admin/locations") ? "bg-zinc-900 text-white shadow" : "text-zinc-600 hover:text-zinc-900"}`}>Locations</Link>
+              </>
             )}
           </div>
 
@@ -203,6 +206,7 @@ export default function Navbar(){
             ))}
             {user?.role==="ADMIN" && <>
               <Link href="/admin" onClick={()=>setOpen(false)} className={`flex px-3 py-2.5 rounded-xl text-sm font-medium ${isActive("/admin")?"bg-zinc-900 text-white":"text-zinc-700 hover:bg-zinc-50"}`}>Admin Overview</Link>
+              <Link href="/admin/locations" onClick={()=>setOpen(false)} className={`flex px-3 py-2.5 rounded-xl text-sm font-medium ${isActive("/admin/locations")?"bg-zinc-900 text-white":"text-zinc-700 hover:bg-zinc-50"}`}>Manage Locations</Link>
               <Link href="/admin/campus-builder" onClick={()=>setOpen(false)} className="flex px-3 py-2.5 rounded-xl text-sm font-medium text-indigo-700 bg-indigo-50">Campus Builder</Link>
             </>}
             <div className="pt-3 mt-3 border-t border-zinc-200 flex gap-2 px-1">

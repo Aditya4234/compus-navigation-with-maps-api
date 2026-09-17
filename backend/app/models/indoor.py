@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Float, Boolean, ForeignKey, DateTime, Enum, JSON
+from sqlalchemy import Column, Integer, String, Text, Float, Boolean, ForeignKey, DateTime, Enum, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.database import Base
@@ -18,6 +18,13 @@ class Campus(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+class FloorPlanStatus(str, enum.Enum):
+    DRAFT = "DRAFT"
+    IMPORTED = "IMPORTED"
+    REVIEWED = "REVIEWED"
+    VERIFIED = "VERIFIED"
+    SUPERSEDED = "SUPERSEDED"
+
 class Floor(Base):
     __tablename__ = "floors"
     id = Column(Integer, primary_key=True, index=True)
@@ -30,8 +37,22 @@ class Floor(Base):
     svg_data = Column(Text, nullable=True)  # inline SVG or JSON floor plan
     description = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True)
+    # Phase 10: floor plan import and calibration fields
+    floor_plan_storage_key = Column(String(500), nullable=True)  # server-generated file key
+    floor_plan_mime = Column(String(100), nullable=True)  # image/svg+xml, image/png
+    floor_plan_size_bytes = Column(Integer, nullable=True)
+    calibration_data = Column(JSON, nullable=True)  # {"points": [{"canvas": [x,y], "gps": [lat,lng]}]}
+    version = Column(Integer, default=1)  # floor plan version number
+    verification_status = Column(Enum(FloorPlanStatus), default=FloorPlanStatus.DRAFT, nullable=False)
+    imported_at = Column(DateTime(timezone=True), nullable=True)
+    verified_at = Column(DateTime(timezone=True), nullable=True)
+    verified_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     building = relationship("Building", backref="floors_rel")
+
+    __table_args__ = (
+        UniqueConstraint("building_id", "floor_number", name="uq_floors_building_floor_number"),
+    )
 
 class Zone(Base):
     __tablename__ = "zones"
@@ -45,6 +66,31 @@ class Zone(Base):
     height = Column(Float, nullable=True)
     description = Column(Text, nullable=True)
     floor = relationship("Floor", backref="zones")
+
+class CalibrationPoint(Base):
+    __tablename__ = "calibration_points"
+    id = Column(Integer, primary_key=True, index=True)
+    floor_id = Column(Integer, ForeignKey("floors.id"), nullable=False, index=True)
+    identifier = Column(String(100), nullable=False)  # e.g. "CP1", "CP2"
+    # GPS coordinates (WGS84)
+    gps_latitude = Column(Float, nullable=False)
+    gps_longitude = Column(Float, nullable=False)
+    # Canvas coordinates on floor plan
+    canvas_x = Column(Float, nullable=False)
+    canvas_y = Column(Float, nullable=False)
+    description = Column(Text, nullable=True)
+    source = Column(String(100), nullable=True)  # e.g. "GPS_RECEIVER", "MANUAL"
+    provenance = Column(String(50), default="UNKNOWN")  # MUIT_FIELD_SURVEY, MUIT_ADMIN_PROVIDED, IMPORTED, DEMO, SYNTHETIC_TEST, UNKNOWN
+    verification_status = Column(String(20), default="UNVERIFIED")  # UNVERIFIED, VERIFIED, REJECTED
+    verified_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    verified_at = Column(DateTime(timezone=True), nullable=True)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    floor = relationship("Floor", backref="calibration_points")
+
+    __table_args__ = (
+        UniqueConstraint("floor_id", "identifier", name="uq_calibration_points_floor_identifier"),
+    )
 
 class NodeType(str, enum.Enum):
     ROOM_ENTRANCE = "ROOM_ENTRANCE"
@@ -74,9 +120,9 @@ class NavigationNode(Base):
     floor_id = Column(Integer, ForeignKey("floors.id"), nullable=True, index=True)
     zone_id = Column(Integer, ForeignKey("zones.id"), nullable=True)
     room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
-    # indoor coordinates on floor plan canvas
-    x = Column(Float, nullable=False, default=0)
-    y = Column(Float, nullable=False, default=0)
+    # indoor coordinates on floor plan canvas (NULL until surveyed/floor-plan exists)
+    x = Column(Float, nullable=True)
+    y = Column(Float, nullable=True)
     # outdoor geo for building entrance nodes
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
@@ -95,7 +141,7 @@ class NavigationEdge(Base):
     id = Column(Integer, primary_key=True, index=True)
     from_node_id = Column(Integer, ForeignKey("navigation_nodes.id"), nullable=False, index=True)
     to_node_id = Column(Integer, ForeignKey("navigation_nodes.id"), nullable=False, index=True)
-    distance = Column(Float, nullable=False)  # meters
+    distance = Column(Float, nullable=True)  # meters (NULL for logical edges without measured distance)
     accessible = Column(Boolean, default=True)
     floor_change = Column(Boolean, default=False)
     estimated_time = Column(Float, nullable=True)  # seconds

@@ -1,5 +1,5 @@
 // CampusNav Service Worker - PWA offline caching
-const CACHE_NAME = 'campusnav-v1';
+const CACHE_NAME = 'campusnav-v2';
 const URLS_TO_CACHE = [
   '/',
   '/map',
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET and chrome-extension
   if (request.method !== 'GET' || request.url.startsWith('chrome-extension')) return;
   // Skip API and Google Maps - always network
-  if (request.url.includes('/api/') || request.url.includes('maps.googleapis.com') || request.url.includes('maps.gstatic.com') || request.url.includes('routes.googleapis.com')) {
+  if (request.url.includes('/api/') || request.url.includes('maps.googleapis.com') || request.url.includes('maps.gstatic.com') || request.url.includes('routes.googleapis.com') || request.url.includes('fonts.googleapis.com') || request.url.includes('fonts.gstatic.com')) {
     return;
   }
   event.respondWith(

@@ -16,3 +16,5 @@ pgdata/
 htmlcov/
 alembic/__pycache__/
 ignore db
+# Phase 3: local field-photo storage (dev only; never commit uploads)
+backend/storage/

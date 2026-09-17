@@ -88,6 +88,44 @@ def delete_floor(floor_id:int, db:Session=Depends(get_db), user:User=Depends(req
     if not f: raise HTTPException(404, "Floor not found")
     db.delete(f); db.commit(); return {"success":True}
 
+# Phase 10: Floor plan import and calibration
+@floor_router.post("/{floor_id}/import-floor-plan")
+def import_floor_plan(floor_id:int, file:bytes=..., content_type:str=..., db:Session=Depends(get_db), user:User=Depends(require_admin)):
+    """Import a floor plan file (SVG/PNG). Admin only. Does not fabricate data."""
+    from app.services.floor_plan_service import import_floor_plan as do_import
+    try:
+        floor = do_import(db, floor_id, file, content_type, user.id)
+        return {"success": True, "floor_id": floor.id, "version": floor.version, "storage_key": floor.floor_plan_storage_key}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@floor_router.post("/{floor_id}/calibration")
+def update_calibration(floor_id:int, payload:dict, db:Session=Depends(get_db), user:User=Depends(require_admin)):
+    """Update GPS↔canvas calibration data for a floor. Admin only."""
+    from app.services.floor_plan_service import update_calibration as do_calibrate
+    try:
+        floor = do_calibrate(db, floor_id, payload)
+        return {"success": True, "floor_id": floor.id, "calibration_data": floor.calibration_data}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@floor_router.post("/{floor_id}/verify")
+def verify_floor_plan(floor_id:int, payload:dict, db:Session=Depends(get_db), user:User=Depends(require_admin)):
+    """Verify or review a floor plan. Admin only."""
+    from app.models.indoor import FloorPlanStatus
+    f=db.query(Floor).filter(Floor.id==floor_id).first()
+    if not f: raise HTTPException(404, "Floor not found")
+    status = payload.get("verification_status")
+    if status not in [s.value for s in FloorPlanStatus]:
+        raise HTTPException(400, f"Invalid status. Must be one of: {[s.value for s in FloorPlanStatus]}")
+    f.verification_status = FloorPlanStatus(status)
+    if status == "VERIFIED":
+        from sqlalchemy.sql import func
+        f.verified_at = func.now()
+        f.verified_by = user.id
+    db.commit(); db.refresh(f)
+    return {"success": True, "floor_id": f.id, "verification_status": f.verification_status}
+
 @floor_router.get("/{floor_id}/rooms", response_model=List[RoomResponse])
 def get_floor_rooms(floor_id:int, db:Session=Depends(get_db)):
     f=db.query(Floor).filter(Floor.id==floor_id).first()
@@ -434,3 +472,47 @@ def get_graph(building_id:Optional[int]=None, floor_id:Optional[int]=None, db:Se
     else:
         edges=db.query(NavigationEdge).all()
     return {"nodes": nodes, "edges": edges}
+
+# Phase 10b: Room number search
+@indoor_router.get("/rooms/search")
+def search_rooms(
+    q: str = Query(..., min_length=1, description="Room number or name to search"),
+    building_id: Optional[int] = None,
+    floor_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
+    """Search rooms by room number or name. Returns room_number, building, floor, verification status.
+    
+    Indoor coordinates are shown only when available (NOT fabricated).
+    Missing coordinates are reported as 'not yet surveyed'.
+    """
+    ilike = f"%{q}%"
+    query = db.query(Room).filter(or_(
+        Room.room_number.ilike(ilike),
+        Room.name.ilike(ilike),
+    ))
+    if building_id:
+        query = query.filter(Room.building_id == building_id)
+    if floor_id:
+        query = query.filter(Room.floor_id == floor_id)
+    rooms = query.all()
+
+    results = []
+    for room in rooms:
+        building = db.query(Building).filter(Building.id == room.building_id).first() if room.building_id else None
+        floor = db.query(Floor).filter(Floor.id == room.floor_id).first() if room.floor_id else None
+        results.append({
+            "room_id": room.id,
+            "room_number": room.room_number,
+            "name": room.name,
+            "building_id": room.building_id,
+            "building_name": building.name if building else None,
+            "floor_id": room.floor_id,
+            "floor_number": floor.floor_number if floor else None,
+            "floor_name": floor.floor_name if floor else None,
+            "has_indoor_coordinates": room.x is not None and room.y is not None,
+            "has_outdoor_gps": room.latitude is not None and room.longitude is not None,
+            "indoor_position_status": "surveyed" if (room.x is not None and room.y is not None) else "not yet surveyed",
+            "room_type": room.room_type.value if room.room_type else None,
+        })
+    return results

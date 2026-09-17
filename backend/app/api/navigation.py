@@ -145,3 +145,142 @@ def combined_route(payload: dict, db: Session = Depends(get_db)):
     if not result:
         raise HTTPException(404, detail=err or "No combined route")
     return {"success": True, "distance_meters": result["distance_meters"], "duration_seconds": result["duration_seconds"], "distance_text": format_distance(result["distance_meters"]), "duration_text": format_duration(result["duration_seconds"]), "steps": result["steps"], "path_node_ids": result["path_node_ids"]}
+
+
+@router.post("/graph-route")
+def graph_route(payload: dict, db: Session = Depends(get_db)):
+    """Phase 6: Route between two locations by location IDs using navigation graph."""
+    from app.models.location import Location
+    from app.models.indoor import NavigationNode
+    from app.services.indoor_service import a_star, dijkstra, format_distance, format_duration
+    from app.schemas.navigation import (
+        GraphRouteRequest, GraphRouteResponse, PathCoordinate, PathLocation, GraphRouteStep
+    )
+
+    req = GraphRouteRequest(**payload)
+
+    # Validate origin and destination are not the same
+    if req.origin_location_id == req.destination_location_id:
+        raise HTTPException(status_code=400, detail="Origin and destination cannot be the same")
+
+    # Look up locations
+    origin_loc = db.query(Location).filter(Location.id == req.origin_location_id).first()
+    if not origin_loc:
+        raise HTTPException(status_code=404, detail=f"Origin location ID {req.origin_location_id} not found")
+    dest_loc = db.query(Location).filter(Location.id == req.destination_location_id).first()
+    if not dest_loc:
+        raise HTTPException(status_code=404, detail=f"Destination location ID {req.destination_location_id} not found")
+
+    # Resolve location to navigation node via proximity matching
+    import math
+    def _haversine(lat1, lon1, lat2, lon2):
+        R = 6371000
+        phi1, phi2 = math.radians(lat1), math.radians(lat2)
+        dphi = math.radians(lat2 - lat1)
+        dlambda = math.radians(lon2 - lon1)
+        a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+        return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+    NEAREST_NODE_THRESHOLD_M = 100
+
+    def find_node_for_location(loc: Location) -> NavigationNode:
+        if loc.latitude is None or loc.longitude is None:
+            return None
+        nodes = db.query(NavigationNode).filter(NavigationNode.is_active == True).all()
+        best_node, best_dist = None, float("inf")
+        for n in nodes:
+            if n.latitude is None or n.longitude is None:
+                continue
+            dist = _haversine(loc.latitude, loc.longitude, n.latitude, n.longitude)
+            if dist < best_dist:
+                best_dist = dist
+                best_node = n
+        if best_node and best_dist <= NEAREST_NODE_THRESHOLD_M:
+            return best_node
+        return None
+
+    origin_node = find_node_for_location(origin_loc)
+    dest_node = find_node_for_location(dest_loc)
+
+    if not origin_node:
+        raise HTTPException(status_code=404, detail=f"Origin location '{origin_loc.name}' has no navigation node")
+    if not dest_node:
+        raise HTTPException(status_code=404, detail=f"Destination location '{dest_loc.name}' has no navigation node")
+
+    # Run pathfinding
+    func = a_star if req.algorithm == "astar" else dijkstra
+    result, err = func(db, origin_node.id, dest_node.id, accessible_only=req.accessible)
+
+    if not result or err:
+        raise HTTPException(status_code=404, detail=err or "No route found between the specified locations")
+
+    # Build ordered coordinates
+    path_coords = []
+    path_locations = []
+    node_id_to_location = {}
+    for node_id in result["path_node_ids"]:
+        node = db.query(NavigationNode).filter(NavigationNode.id == node_id).first()
+        if node:
+            path_coords.append(PathCoordinate(latitude=node.latitude, longitude=node.longitude))
+            # Find location for this node
+            for loc in [origin_loc, dest_loc]:
+                if (loc.latitude is not None and loc.longitude is not None and
+                    round(node.latitude, 6) == round(loc.latitude, 6) and
+                    round(node.longitude, 6) == round(loc.longitude, 6)):
+                    node_id_to_location[node_id] = loc
+                    break
+            if node_id in node_id_to_location:
+                loc = node_id_to_location[node_id]
+                path_locations.append(PathLocation(location_id=loc.id, location_name=loc.name, node_id=node_id))
+            else:
+                path_locations.append(PathLocation(node_id=node_id))
+
+    # Build steps with edge info
+    steps = []
+    path_ids = result["path_node_ids"]
+    from app.models.indoor import NavigationEdge
+    for i in range(len(path_ids) - 1):
+        edge = db.query(NavigationEdge).filter(
+            ((NavigationEdge.from_node_id == path_ids[i]) & (NavigationEdge.to_node_id == path_ids[i+1])) |
+            ((NavigationEdge.from_node_id == path_ids[i+1]) & (NavigationEdge.to_node_id == path_ids[i])),
+            NavigationEdge.is_active == True
+        ).first()
+        if edge:
+            from_node = db.query(NavigationNode).filter(NavigationNode.id == path_ids[i]).first()
+            to_node = db.query(NavigationNode).filter(NavigationNode.id == path_ids[i+1]).first()
+            from_name = from_node.name if from_node else f"Node {path_ids[i]}"
+            to_name = to_node.name if to_node else f"Node {path_ids[i+1]}"
+            steps.append(GraphRouteStep(
+                from_node_id=path_ids[i],
+                to_node_id=path_ids[i+1],
+                instruction=f"Go from {from_name} to {to_name}",
+                distance_meters=edge.distance,
+                duration_seconds=edge.estimated_time or edge.distance / 1.4,
+                distance_text=format_distance(edge.distance),
+                duration_text=format_duration(edge.estimated_time or edge.distance / 1.4),
+                edge_type=edge.edge_type.value if edge.edge_type else "OUTDOOR",
+                floor_change=edge.floor_change,
+                accessible=edge.accessible,
+            ))
+
+    return GraphRouteResponse(
+        success=True,
+        origin_location_id=req.origin_location_id,
+        destination_location_id=req.destination_location_id,
+        origin_location_name=origin_loc.name,
+        destination_location_name=dest_loc.name,
+        distance_meters=result["distance_meters"],
+        duration_seconds=result["duration_seconds"],
+        distance_text=format_distance(result["distance_meters"]),
+        duration_text=format_duration(result["duration_seconds"]),
+        algorithm=req.algorithm,
+        path_node_ids=result["path_node_ids"],
+        path_coordinates=path_coords,
+        path_locations=path_locations,
+        steps=steps,
+        floor_changes=result["floor_changes"],
+        stairs_used=result.get("stairs_used", False),
+        elevator_used=result.get("elevator_used", False),
+        is_multibuilding=result.get("is_multibuilding", False),
+        indoor_outdoor="outdoor",
+    )

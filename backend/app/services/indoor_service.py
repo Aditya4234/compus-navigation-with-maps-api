@@ -30,9 +30,17 @@ def build_graph(db: Session, accessible_only: bool = False) -> Dict[int, List[Tu
     edges = query.all()
     graph: Dict[int, List[Tuple[int, float, NavigationEdge]]] = {}
     for e in edges:
+        # Skip logical edges without measured distance — they represent
+        # connectivity but cannot be used for geometric routing.
+        if e.distance is None:
+            continue
         if e.from_node_id not in graph:
             graph[e.from_node_id] = []
         graph[e.from_node_id].append((e.to_node_id, e.distance, e))
+        # Add reverse edge for bidirectional outdoor paths
+        if e.to_node_id not in graph:
+            graph[e.to_node_id] = []
+        graph[e.to_node_id].append((e.from_node_id, e.distance, e))
     return graph
 
 def reconstruct_path(came_from: Dict[int, int], current: int) -> List[int]:
@@ -44,10 +52,17 @@ def reconstruct_path(came_from: Dict[int, int], current: int) -> List[int]:
     return path
 
 def a_star(db: Session, start_id: int, goal_id: int, accessible_only: bool = False):
+    # Input validation
+    if not isinstance(start_id, int) or not isinstance(goal_id, int):
+        return None, "Node IDs must be integers"
+    if start_id <= 0 or goal_id <= 0:
+        return None, "Node IDs must be positive integers"
     graph = build_graph(db, accessible_only=accessible_only)
     nodes = {n.id: n for n in db.query(NavigationNode).filter(NavigationNode.is_active==True).all()}
-    if start_id not in nodes or goal_id not in nodes:
-        return None, "Start or goal node not found"
+    if start_id not in nodes:
+        return None, f"Start node {start_id} not found"
+    if goal_id not in nodes:
+        return None, f"Goal node {goal_id} not found"
     start = nodes[start_id]
     goal = nodes[goal_id]
     open_set = []
@@ -112,6 +127,10 @@ def a_star(db: Session, start_id: int, goal_id: int, accessible_only: bool = Fal
             return {
                 "path_node_ids": path_ids,
                 "path_nodes": [nodes[nid] for nid in path_ids],
+                "path_coordinates": [
+                    {"latitude": nodes[nid].latitude, "longitude": nodes[nid].longitude}
+                    for nid in path_ids if nodes[nid].latitude and nodes[nid].longitude
+                ],
                 "distance_meters": total_dist,
                 "duration_seconds": total_time,
                 "steps": steps,
@@ -132,10 +151,17 @@ def a_star(db: Session, start_id: int, goal_id: int, accessible_only: bool = Fal
     return None, "No path found"
 
 def dijkstra(db: Session, start_id: int, goal_id: int, accessible_only: bool = False):
+    # Input validation
+    if not isinstance(start_id, int) or not isinstance(goal_id, int):
+        return None, "Node IDs must be integers"
+    if start_id <= 0 or goal_id <= 0:
+        return None, "Node IDs must be positive integers"
     graph = build_graph(db, accessible_only=accessible_only)
     nodes = {n.id: n for n in db.query(NavigationNode).filter(NavigationNode.is_active==True).all()}
-    if start_id not in nodes or goal_id not in nodes:
-        return None, "Start or goal node not found"
+    if start_id not in nodes:
+        return None, f"Start node {start_id} not found"
+    if goal_id not in nodes:
+        return None, f"Goal node {goal_id} not found"
     dist = {nid: float('inf') for nid in nodes}
     prev: Dict[int, int] = {}
     dist[start_id] = 0
@@ -198,6 +224,10 @@ def dijkstra(db: Session, start_id: int, goal_id: int, accessible_only: bool = F
     return {
         "path_node_ids": path_ids,
         "path_nodes": [nodes[nid] for nid in path_ids],
+        "path_coordinates": [
+            {"latitude": nodes[nid].latitude, "longitude": nodes[nid].longitude}
+            for nid in path_ids if nodes[nid].latitude and nodes[nid].longitude
+        ],
         "distance_meters": total_dist,
         "duration_seconds": total_time,
         "steps": steps,

@@ -27,6 +27,9 @@ class CampusResponse(BaseModel):
     class Config: from_attributes=True
 
 # Floor
+class FloorPlanStatus(str, Enum):
+    DRAFT="DRAFT"; IMPORTED="IMPORTED"; REVIEWED="REVIEWED"; VERIFIED="VERIFIED"; SUPERSEDED="SUPERSEDED"
+
 class FloorCreate(BaseModel):
     building_id: int
     floor_number: int
@@ -48,9 +51,14 @@ class FloorUpdate(BaseModel):
     svg_data: Optional[str]=None
     description: Optional[str]=None
     is_active: Optional[bool]=None
+    calibration_data: Optional[dict]=None
+    verification_status: Optional[FloorPlanStatus]=None
 
 class FloorResponse(BaseModel):
-    id:int; building_id:int; floor_number:int; floor_name:Optional[str]=None; map_asset:Optional[str]=None; width:int; height:int; svg_data:Optional[str]=None; description:Optional[str]=None; is_active:bool; created_at:Optional[datetime]=None
+    id:int; building_id:int; floor_number:int; floor_name:Optional[str]=None; map_asset:Optional[str]=None; width:int; height:int; svg_data:Optional[str]=None; description:Optional[str]=None; is_active:bool
+    floor_plan_storage_key:Optional[str]=None; floor_plan_mime:Optional[str]=None; floor_plan_size_bytes:Optional[int]=None
+    calibration_data:Optional[dict]=None; version:int=1; verification_status:str="DRAFT"
+    imported_at:Optional[datetime]=None; verified_at:Optional[datetime]=None; created_at:Optional[datetime]=None
     class Config: from_attributes=True
 
 # Zone
@@ -62,6 +70,38 @@ class ZoneResponse(BaseModel):
     id:int; floor_id:int; name:str; zone_type:Optional[str]=None; x:Optional[float]=None; y:Optional[float]=None; width:Optional[float]=None; height:Optional[float]=None; description:Optional[str]=None
     class Config: from_attributes=True
 
+# Calibration Point
+class CalibrationPointCreate(BaseModel):
+    floor_id: int
+    identifier: str
+    gps_latitude: float
+    gps_longitude: float
+    canvas_x: float
+    canvas_y: float
+    description: Optional[str] = None
+    source: Optional[str] = None
+    provenance: str = "UNKNOWN"
+    verification_status: str = "UNVERIFIED"
+
+class CalibrationPointUpdate(BaseModel):
+    identifier: Optional[str] = None
+    gps_latitude: Optional[float] = None
+    gps_longitude: Optional[float] = None
+    canvas_x: Optional[float] = None
+    canvas_y: Optional[float] = None
+    description: Optional[str] = None
+    source: Optional[str] = None
+    provenance: Optional[str] = None
+    verification_status: Optional[str] = None
+
+class CalibrationPointResponse(BaseModel):
+    id: int; floor_id: int; identifier: str; gps_latitude: float; gps_longitude: float
+    canvas_x: float; canvas_y: float; description: Optional[str] = None
+    source: Optional[str] = None; provenance: str = "UNKNOWN"; verification_status: str = "UNVERIFIED"
+    verified_by: Optional[int] = None; verified_at: Optional[datetime] = None
+    is_active: bool = True; created_at: Optional[datetime] = None
+    class Config: from_attributes = True
+
 # Node
 class NodeType(str, Enum):
     ROOM_ENTRANCE="ROOM_ENTRANCE"; CORRIDOR_INTERSECTION="CORRIDOR_INTERSECTION"; STAIRS="STAIRS"; ELEVATOR="ELEVATOR"; ENTRANCE="ENTRANCE"; FACILITY="FACILITY"; CORRIDOR="CORRIDOR"; LIFT="LIFT"; TOILET="TOILET"; PARKING="PARKING"; OTHER="OTHER"
@@ -69,11 +109,11 @@ class EdgeType(str, Enum):
     WALKING="WALKING"; CORRIDOR="CORRIDOR"; STAIRS="STAIRS"; ELEVATOR="ELEVATOR"; OUTDOOR="OUTDOOR"; RAMP="RAMP"
 
 class NodeCreate(BaseModel):
-    building_id:Optional[int]=None; floor_id:Optional[int]=None; zone_id:Optional[int]=None; room_id:Optional[int]=None; x:float; y:float; latitude:Optional[float]=None; longitude:Optional[float]=None; node_type:NodeType=NodeType.CORRIDOR; name:Optional[str]=None; description:Optional[str]=None; is_accessible:bool=True; is_active:bool=True
+    building_id:Optional[int]=None; floor_id:Optional[int]=None; zone_id:Optional[int]=None; room_id:Optional[int]=None; x:Optional[float]=None; y:Optional[float]=None; latitude:Optional[float]=None; longitude:Optional[float]=None; node_type:NodeType=NodeType.CORRIDOR; name:Optional[str]=None; description:Optional[str]=None; is_accessible:bool=True; is_active:bool=True
 class NodeUpdate(BaseModel):
     building_id:Optional[int]=None; floor_id:Optional[int]=None; zone_id:Optional[int]=None; room_id:Optional[int]=None; x:Optional[float]=None; y:Optional[float]=None; latitude:Optional[float]=None; longitude:Optional[float]=None; node_type:Optional[NodeType]=None; name:Optional[str]=None; description:Optional[str]=None; is_accessible:Optional[bool]=None; is_active:Optional[bool]=None
 class NodeResponse(BaseModel):
-    id:int; building_id:Optional[int]=None; floor_id:Optional[int]=None; zone_id:Optional[int]=None; room_id:Optional[int]=None; x:float; y:float; latitude:Optional[float]=None; longitude:Optional[float]=None; node_type:NodeType; name:Optional[str]=None; description:Optional[str]=None; is_accessible:bool; is_active:bool; created_at:Optional[datetime]=None
+    id:int; building_id:Optional[int]=None; floor_id:Optional[int]=None; zone_id:Optional[int]=None; room_id:Optional[int]=None; x:Optional[float]=None; y:Optional[float]=None; latitude:Optional[float]=None; longitude:Optional[float]=None; node_type:NodeType; name:Optional[str]=None; description:Optional[str]=None; is_accessible:bool; is_active:bool; created_at:Optional[datetime]=None
     class Config: from_attributes=True
 
 # Edge

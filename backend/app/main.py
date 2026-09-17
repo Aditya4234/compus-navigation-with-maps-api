@@ -13,9 +13,12 @@ from app.middleware.rate_limit import RateLimitMiddleware
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("campusnav")
 
-from app.api import auth, locations, buildings, rooms, departments, navigation, admin
+from app.api import auth, locations, buildings, rooms, departments, navigation, admin, graph
+from app.api.admin_quality import router as admin_quality_router
 from app.api.indoor import campus_router, floor_router, zone_router, node_router, edge_router, person_router, faculty_router, school_router, timetable_router, indoor_router
+from app.api.calibration import router as calibration_router
 from app.api.ai_agent import router as ai_router
+from app.api.location_photos import router as location_photos_router
 from app.api.v1.health import router as health_router
 
 @asynccontextmanager
@@ -56,7 +59,20 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    return JSONResponse(status_code=422, content={"success": False, "detail": "Invalid request", "errors": exc.errors()})
+    # Pydantic v2 error dicts can carry non-JSON-serializable ctx values
+    # (e.g. the ValueError raised by custom validators). Sanitize so the
+    # 422 response itself never crashes serialization.
+    safe_errors = []
+    for err in exc.errors():
+        err = dict(err)
+        ctx = err.get("ctx")
+        if ctx:
+            err["ctx"] = {
+                k: v if isinstance(v, (str, int, float, bool, type(None))) else str(v)
+                for k, v in dict(ctx).items()
+            }
+        safe_errors.append(err)
+    return JSONResponse(status_code=422, content={"success": False, "detail": "Invalid request", "errors": safe_errors})
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
@@ -65,6 +81,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(locations.router, prefix="/api/v1")
+app.include_router(location_photos_router, prefix="/api/v1")
 app.include_router(buildings.router, prefix="/api/v1")
 app.include_router(rooms.router, prefix="/api/v1")
 app.include_router(departments.router, prefix="/api/v1")
@@ -80,7 +97,10 @@ app.include_router(faculty_router, prefix="/api/v1")
 app.include_router(school_router, prefix="/api/v1")
 app.include_router(timetable_router, prefix="/api/v1")
 app.include_router(indoor_router, prefix="/api/v1")
+app.include_router(calibration_router, prefix="/api/v1")
 app.include_router(ai_router, prefix="/api/v1")
+app.include_router(graph.router, prefix="/api/v1")
+app.include_router(admin_quality_router, prefix="/api/v1")
 app.include_router(health_router, prefix="/api/v1")
 
 @app.get("/")

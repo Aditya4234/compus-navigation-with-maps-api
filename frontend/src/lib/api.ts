@@ -52,6 +52,31 @@ api.interceptors.response.use(
   }
 );
 
+// Calibration Types (Phase 11)
+type CalibrationPoint = {
+  id: number; floor_id: number; identifier: string;
+  gps_latitude: number; gps_longitude: number;
+  canvas_x: number; canvas_y: number;
+  description?: string; source?: string;
+  provenance: string; verification_status: string;
+  verified_by?: number; verified_at?: string;
+  is_active: boolean; created_at?: string;
+};
+
+type CalibrationPointCreate = {
+  floor_id: number; identifier: string;
+  gps_latitude: number; gps_longitude: number;
+  canvas_x: number; canvas_y: number;
+  description?: string; source?: string;
+  provenance?: string; verification_status?: string;
+};
+
+type CalibrationStatus = {
+  floor_id: number; point_count: number; min_required: number;
+  status: string; points: CalibrationPoint[];
+  transform_fitted: boolean; residual?: number;
+};
+
 export const authAPI = {
   register: (data: any) => api.post("/auth/register", data),
   login: (data: any) => api.post("/auth/login", data),
@@ -65,12 +90,29 @@ export const authAPI = {
 
 export const locationsAPI = {
   list: (params?: any) => api.get("/locations", { params }),
+  listPublic: (params?: any) => api.get("/locations/public", { params }),
   get: (id: number) => api.get(`/locations/${id}`),
   search: (q: string, params?: any) => api.get("/locations/search", { params: { q, ...params } }),
   nearby: (lat: number, lng: number, radius?: number, category?: string) => api.get("/locations/nearby", { params: { latitude: lat, longitude: lng, radius, category } }),
+  nearest: (lat: number, lng: number, params?: any) => api.get("/locations/nearest", { params: { latitude: lat, longitude: lng, ...params } }),
   create: (data: any) => api.post("/locations", data),
+  capture: (data: any) => api.post("/locations/capture", data),
+  verify: (id: number, verification_status: string) => api.post(`/locations/${id}/verify`, { verification_status }),
   update: (id: number, data: any) => api.put(`/locations/${id}`, data),
   delete: (id: number) => api.delete(`/locations/${id}`),
+};
+
+export const locationPhotosAPI = {
+  list: (locationId?: number) =>
+    api.get("/location-photos", { params: locationId ? { location_id: locationId } : {} }),
+  upload: (form: FormData) =>
+    api.post("/location-photos/upload", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 30000,
+    }),
+  verify: (id: number, verification_status: string) =>
+    api.post(`/location-photos/${id}/verify`, { verification_status }),
+  remove: (id: number) => api.delete(`/location-photos/${id}`),
 };
 
 export const buildingsAPI = {
@@ -119,6 +161,29 @@ export const floorsAPI = {
   create: (data:any) => api.post("/floors", data),
   update: (id:number,data:any) => api.put(`/floors/${id}`, data),
   delete: (id:number) => api.delete(`/floors/${id}`),
+  importFloorPlan: (id:number, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("content_type", file.type);
+    return api.post(`/floors/${id}/import-floor-plan`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  updateCalibration: (id:number, calibrationData:Record<string, unknown>) => api.post(`/floors/${id}/calibration`, calibrationData),
+  verify: (id:number, status:string) => api.post(`/floors/${id}/verify`, { verification_status: status }),
+};
+
+// Calibration Points (Phase 11)
+export const calibrationAPI = {
+  listPoints: (floorId: number) => api.get<CalibrationPoint[]>(`/calibration/floors/${floorId}/points`),
+  createPoint: (floorId: number, data: CalibrationPointCreate) => api.post<CalibrationPoint>(`/calibration/floors/${floorId}/points`, data),
+  updatePoint: (floorId: number, pointId: number, data: Partial<CalibrationPointCreate>) => api.put<CalibrationPoint>(`/calibration/floors/${floorId}/points/${pointId}`, data),
+  deletePoint: (floorId: number, pointId: number) => api.delete(`/calibration/floors/${floorId}/points/${pointId}`),
+  verifyPoint: (floorId: number, pointId: number) => api.post(`/calibration/floors/${floorId}/verify/${pointId}`),
+  status: (floorId: number) => api.get<CalibrationStatus>(`/calibration/floors/${floorId}/status`),
+  batchCreate: (floorId: number, points: CalibrationPointCreate[]) => api.post<CalibrationPoint[]>(`/calibration/floors/${floorId}/batch`, points),
+  gpsToCanvas: (floorId: number, data: {gps_latitude: number; gps_longitude: number}) => api.post<{canvas_x: number; canvas_y: number; residual?: number}>(`/calibration/floors/${floorId}/transform`, data),
+  canvasToGps: (floorId: number, data: {canvas_x: number; canvas_y: number}) => api.post<{gps_latitude: number; gps_longitude: number}>(`/calibration/floors/${floorId}/inverse-transform`, data),
 };
 
 export const zonesAPI = {

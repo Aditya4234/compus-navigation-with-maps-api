@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     # Comma-separated campus domains. Empty = allow any email (tests).
     ALLOWED_EMAIL_DOMAIN: str = "muit.in,muit.ac.in"
     RATE_LIMIT_RPM: int = 120
+    # --- Field photo storage (Phase 3) ---
+    # Local directory backend; swap the PhotoStorage implementation for object
+    # storage later without changing endpoints. Never served as public static.
+    PHOTO_STORAGE_DIR: str = "storage/location_photos"
+    PHOTO_MAX_BYTES: int = 8 * 1024 * 1024
+    PHOTO_ALLOWED_TYPES: str = "image/jpeg,image/png,image/webp"
     OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "phi3:mini"
     LOCAL_LLM_ENABLED: bool = False
@@ -53,6 +59,10 @@ class Settings(BaseSettings):
     @property
     def allowed_email_domains(self) -> List[str]:
         return [d.strip().lower().lstrip("@") for d in self.ALLOWED_EMAIL_DOMAIN.split(",") if d.strip()]
+
+    @property
+    def photo_allowed_types(self) -> List[str]:
+        return [t.strip().lower() for t in self.PHOTO_ALLOWED_TYPES.split(",") if t.strip()]
 
     @property
     def clerk_enabled(self) -> bool:

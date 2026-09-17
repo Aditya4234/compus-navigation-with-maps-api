@@ -36,6 +36,13 @@ def ensure_schema():
         for col, col_type in additional.items():
             if col not in cols:
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {col_type}"))
+        # locations table: add marker_color if missing
+        try:
+            loc_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(locations)")).fetchall()]
+            if loc_cols and "marker_color" not in loc_cols:
+                conn.execute(text("ALTER TABLE locations ADD COLUMN marker_color VARCHAR(20) DEFAULT 'yellow'"))
+        except Exception:
+            pass
 
 def get_db():
     db = SessionLocal()

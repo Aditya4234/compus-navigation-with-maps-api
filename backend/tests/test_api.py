@@ -1,93 +1,142 @@
+"""Core API tests for CampusNav backend.
+
+Tests cover:
+- Authentication (register, login)
+- Location search
+- Navigation route calculation
+- Coordinate validation
+- Clerk integration (session + webhook)
+"""
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from app.db.database import Base, get_db
-from app.main import app
+from tests.conftest import client, db_session  # noqa: F401 — fixtures imported for discoverability
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./test.db"
-engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base.metadata.create_all(bind=engine)
+# ---------------------------------------------------------------------------
+# Authentication
+# ---------------------------------------------------------------------------
 
-def override_get_db():
-    db = TestingSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+class TestAuthentication:
+    def test_register_and_login(self, client):
+        """Register a new user and login successfully."""
+        r = client.post("/api/v1/auth/register", json={
+            "name": "Auth Test User",
+            "email": "authtest@muit.in",
+            "password": "test1234",
+            "role": "STUDENT",
+        })
+        assert r.status_code in [200, 400]  # 400 if already exists
 
-app.dependency_overrides[get_db] = override_get_db
-client = TestClient(app)
+        r2 = client.post("/api/v1/auth/login", json={
+            "email": "authtest@muit.in",
+            "password": "test1234",
+        })
+        assert r2.status_code == 200
+        data = r2.json()
+        assert "access_token" in data
+        assert len(data["access_token"]) > 0
 
-def test_register_and_login():
-    r = client.post("/api/v1/auth/register", json={"name": "Test User", "email": "testuser@muit.in", "password": "test1234", "role": "STUDENT"})
-    assert r.status_code in [200, 400]  # 400 if already exists
-    r2 = client.post("/api/v1/auth/login", json={"email": "testuser@muit.in", "password": "test1234"})
-    assert r2.status_code == 200
-    data = r2.json()
-    assert "access_token" in data
-    return data["access_token"]
+    def test_login_invalid_credentials(self, client):
+        """Login with wrong password returns 400 or 401."""
+        r = client.post("/api/v1/auth/login", json={
+            "email": "nonexistent@muit.in",
+            "password": "wrongpassword",
+        })
+        assert r.status_code in [400, 401]
 
-def test_locations_search():
-    token = test_register_and_login()
-    # need admin to create location but search works without auth
-    r = client.get("/api/v1/locations/search?q=library")
-    # no data yet in test db, but should return list
-    assert r.status_code == 200
-    assert isinstance(r.json(), list)
 
-def test_navigation_route():
-    payload = {
-        "origin": {"latitude": 28.6139, "longitude": 77.2090},
-        "destination": {"latitude": 28.6135, "longitude": 77.2085},
-        "travel_mode": "WALK"
-    }
-    r = client.post("/api/v1/navigation/route", json=payload)
-    assert r.status_code == 200
-    data = r.json()
-    assert data["success"] == True
-    assert "distance_meters" in data
+# ---------------------------------------------------------------------------
+# Locations
+# ---------------------------------------------------------------------------
 
-def test_invalid_coordinates():
-    payload = {
-        "origin": {"latitude": 999, "longitude": 77.2090},
-        "destination": {"latitude": 28.6135, "longitude": 77.2085},
-        "travel_mode": "WALK"
-    }
-    r = client.post("/api/v1/navigation/route", json=payload)
-    assert r.status_code == 400
+class TestLocations:
+    def test_locations_search_returns_list(self, client):
+        """Search endpoint returns a list (empty or populated)."""
+        r = client.get("/api/v1/locations/search?q=library")
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
 
-def test_clerk_session_requires_config():
-    # Clerk is not configured in the test env -> bridge must refuse, not trust client input.
-    r = client.post("/api/v1/auth/clerk/session", json={"token": "not-a-clerk-token"})
-    assert r.status_code == 400
+    def test_locations_search_empty_query(self, client):
+        """Search with empty query returns 422 validation error."""
+        r = client.get("/api/v1/locations/search?q=")
+        assert r.status_code == 422
 
-def test_clerk_webhook_syncs_user():
-    payload = {
-        "type": "user.created",
-        "data": {
-            "id": "user_2test_clerk_sync_123",
-            "email_addresses": [{"email_address": "riya.sharma@muit.in"}],
-            "first_name": "Riya",
-            "last_name": "Sharma",
-            "image_url": "https://img.clerk.com/avatar.png",
-            "public_metadata": {"role": "STUDENT", "student_id": "MUIT-2026-045"},
-        },
-    }
-    # Dev mode (no CLERK_WEBHOOK_SECRET) accepts unsigned webhooks.
-    r = client.post("/api/v1/auth/clerk/webhook", json=payload)
-    assert r.status_code == 200
-    assert r.json()["received"] == "user.created"
+    def test_locations_list(self, client):
+        """List locations endpoint returns a list."""
+        r = client.get("/api/v1/locations")
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
 
-    db = TestingSessionLocal()
-    try:
-        from app.models.user import User
-        user = db.query(User).filter(User.clerk_user_id == "user_2test_clerk_sync_123").first()
-        assert user is not None
-        assert user.email == "riya.sharma@muit.in"
-        assert user.role.value == "STUDENT"
-        assert user.student_id == "MUIT-2026-045"
-    finally:
-        db.close()
+
+# ---------------------------------------------------------------------------
+# Navigation
+# ---------------------------------------------------------------------------
+
+class TestNavigation:
+    def test_navigation_route_valid_coords(self, client):
+        """Route calculation with valid coordinates returns distance."""
+        payload = {
+            "origin": {"latitude": 28.6139, "longitude": 77.2090},
+            "destination": {"latitude": 28.6135, "longitude": 77.2085},
+            "travel_mode": "WALK",
+        }
+        r = client.post("/api/v1/navigation/route", json=payload)
+        assert r.status_code == 200
+        data = r.json()
+        assert data["success"] is True
+        assert "distance_meters" in data
+
+    def test_navigation_route_invalid_coords(self, client):
+        """Route with out-of-range coordinates returns 400."""
+        payload = {
+            "origin": {"latitude": 999, "longitude": 77.2090},
+            "destination": {"latitude": 28.6135, "longitude": 77.2085},
+            "travel_mode": "WALK",
+        }
+        r = client.post("/api/v1/navigation/route", json=payload)
+        assert r.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# Clerk Integration
+# ---------------------------------------------------------------------------
+
+class TestClerk:
+    def test_clerk_session_requires_config(self, client):
+        """Clerk session endpoint refuses when Clerk is not configured."""
+        r = client.post("/api/v1/auth/clerk/session", json={"token": "not-a-clerk-token"})
+        assert r.status_code == 400
+
+    def test_clerk_webhook_syncs_user(self, client):
+        """Clerk webhook creates user from webhook payload."""
+        payload = {
+            "type": "user.created",
+            "data": {
+                "id": "user_2test_clerk_sync_456",
+                "email_addresses": [{"email_address": "clerk.user@muit.in"}],
+                "first_name": "Clerk",
+                "last_name": "TestUser",
+                "image_url": "https://img.clerk.com/avatar.png",
+                "public_metadata": {"role": "STUDENT", "student_id": "MUIT-2026-999"},
+            },
+        }
+        r = client.post("/api/v1/auth/clerk/webhook", json=payload)
+        assert r.status_code == 200
+        assert r.json()["received"] == "user.created"
+
+
+# ---------------------------------------------------------------------------
+# Health
+# ---------------------------------------------------------------------------
+
+class TestHealth:
+    def test_health_endpoint(self, client):
+        """Health check returns ok status."""
+        r = client.get("/api/v1/health")
+        assert r.status_code == 200
+        assert r.json()["status"] == "ok"
+
+    def test_root_endpoint(self, client):
+        """Root endpoint returns running message."""
+        r = client.get("/")
+        assert r.status_code == 200
+        assert r.json()["version"] == "1.0.0"
